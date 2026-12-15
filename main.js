@@ -5,7 +5,7 @@ import { buildCockpit } from './src/cockpit.js';
 import { integrateAttitude } from './src/rigid-body.js';
 const $=id=>document.getElementById(id), clamp=(x,a,b)=>Math.max(a,Math.min(b,x)), lerp=(a,b,t)=>a+(b-a)*t;
 const DEG=Math.PI/180,KNOT=.514444,FT=3.28084;
-let activeAircraft={...activeAircraft};
+let activeAircraft={...TRAINER_AIRCRAFT};
 const aircraftPresets={trainer:{label:'基础教练机',mass:1050,wing:16.2,thrust:2400,stall:25,bank:55},sport:{label:'轻型运动机',mass:760,wing:12.8,thrust:1850,stall:22,bank:60},utility:{label:'通用运输机',mass:1450,wing:19.5,thrust:3200,stall:27,bank:48}};
 function selectAircraft(id){const p=aircraftPresets[id]||aircraftPresets.trainer;activeAircraft={...activeAircraft,id:'skybound-'+id,name:p.label,massKg:p.mass,wingAreaM2:p.wing,maxThrustN:p.thrust,stallSpeedMS:p.stall,maxBankRad:p.bank*DEG};s.fuel=1;s.vel.set(0,0,0);s.pos.set(0,0,0);s.onGround=true;s.engine=false;s.throttle=0;sync();$('aircraftName').textContent=p.label;toast('已切换机型：'+p.label+' · 飞行状态已重置')}
 const scene=new THREE.Scene();scene.background=new THREE.Color(0x9bc8dd);scene.fog=new THREE.Fog(0x9bc8dd,1800,8500);
