@@ -6,6 +6,8 @@ on:
       - main
     paths:
       - .github/workflows/publish-skybound-v4.yml
+      - main.js
+      - src/*.js
 
 permissions:
   contents: write
