@@ -40,3 +40,14 @@
 .controls #addWaypoint,.controls #clearWaypoints{padding:6px 7px;font-size:9px}
 .controls #addWaypoint{border-color:#77e4e866;color:var(--cyan)}
 @media(max-width:760px){.nav-panel{right:auto;left:7px;bottom:86px;width:150px;padding:7px}.nav-head{font-size:9px}.nav-legend{font-size:7px}.controls #waypointX,.controls #waypointZ{width:92px}}
+
+/* SKYBOUND 7.0: recorder, replay and flight-data export */
+.recorder-card{border:1px solid #77e4e84a;background:#0d2b3bc9;border-radius:6px;padding:9px;margin:8px 0 12px}
+.recorder-card #recStatus{font:9px 'DM Mono';color:var(--cyan);max-width:145px;text-align:right}
+.recorder-card .actions{margin:8px 0}
+.recorder-card .actions button{font-size:9px;padding:7px 5px}
+.recorder-card #recordFlight{border-color:#d77b7b;color:#ffd0ca}
+.recorder-card #replayFlight{border-color:#77e4e866;color:var(--cyan)}
+.recorder-card .replay-seek{width:100%;margin:4px 0 8px;accent-color:var(--cyan)}
+.recorder-card .export-flight{width:100%;font-size:9px;padding:7px}
+.recorder-card>small{display:block;color:#91a9b9;font-size:8px;line-height:1.5;margin-top:7px}
