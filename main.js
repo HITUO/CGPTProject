@@ -32,6 +32,40 @@ const wheels=[];for(let x of [-2.3,2.3]){part(new THREE.CylinderGeometry(.08,.1,
 const tailWheel=part(new THREE.CylinderGeometry(.22,.22,.13,12),rubber,plane,0,-.75,-5.7);tailWheel.rotation.z=Math.PI/2;
 const lamp=new THREE.SpotLight(0xffedc8,0,260,Math.PI/7,.5,1);plane.add(lamp);lamp.position.set(0,-.1,5.8);lamp.target.position.set(0,-2,80);plane.add(lamp.target);
 const s={pos:new THREE.Vector3(),vel:new THREE.Vector3(),yaw:0,pitch:0,roll:0,p:0,q:0,r:0,throttle:0,mixture:1,prop:1,trim:0,aileron:0,elevator:0,rudder:0,flaps:0,gear:true,brake:true,engine:false,paused:false,light:false,fuel:1,temp:20,rpm:0,wind:0,windDirection:0,gust:0,autopilot:false,targetHeading:0,targetAltitude:1000,aero:{airspeed:0,aoa:0,sideslip:0,loadFactor:1,stallWarning:false},camera:'chase',assist:'easy',onGround:true,vs:0};
+const missions={
+ free:{name:"自由飞行",checkpoints:[],description:"自由探索，不设任务限制。"},
+ circuit:{name:"航线巡检",checkpoints:[{x:0,z:480,label:"北侧航点"},{x:420,z:480,label:"东侧航点"},{x:420,z:-360,label:"南侧航点"},{x:0,z:-520,label:"返场航点"}],description:"依次穿越 4 个航点，再返回跑道完成着陆。"},
+ landing:{name:"起降挑战",checkpoints:[],description:"完成一次起飞，并在跑道范围内平稳着陆。"}
+};
+const missionState={id:"circuit",index:0,airborne:false,completed:false,score:0,lastLanding:"尚未着陆"};
+const waypointGroup=new THREE.Group();scene.add(waypointGroup);
+const waypointMeshes=[];
+for(let i=0;i<4;i++){const ring=new THREE.Mesh(new THREE.TorusGeometry(28,2.2,8,32),new THREE.MeshBasicMaterial({color:0x69f3d5,transparent:true,opacity:.85}));ring.rotation.x=Math.PI/2;waypointGroup.add(ring);waypointMeshes.push(ring)}
+function currentMission(){return missions[missionState.id]}
+function refreshMissionUI(){
+ const m=currentMission(),goal=missionState.completed?"任务完成！":missionState.id==="circuit"?(missionState.index<m.checkpoints.length?"航点 "+(missionState.index+1)+"/"+m.checkpoints.length+" · "+m.checkpoints[missionState.index].label:"航点已完成，返场着陆"):(missionState.airborne?"返场并平稳着陆":"启动发动机并起飞");
+ $("missionName").textContent=m.name;$("missionGoal").textContent=goal;$("missionScore").textContent=String(missionState.score).padStart(4,"0");$("missionDesc").textContent=missionState.lastLanding;
+ waypointMeshes.forEach((mesh,i)=>{const p=m.checkpoints[i];mesh.visible=!!p&&i>=missionState.index; if(p){mesh.position.set(p.x,Math.max(90,s.pos.y+65),p.z);mesh.material.opacity=i===missionState.index?1:.35}});
+}
+function setMission(id){missionState.id=id;missionState.index=0;missionState.airborne=false;missionState.completed=false;missionState.score=0;missionState.lastLanding="任务已重置";refreshMissionUI();toast("任务已切换："+currentMission().name)}
+function handleLanding(impactVy){
+ const speed=s.vel.length()/KNOT,sink=Math.max(0,-impactVy)*196.85,inside=Math.abs(s.pos.x)<19&&Math.abs(s.pos.z)<720,aligned=Math.abs(Math.atan2(Math.sin(s.yaw),Math.cos(s.yaw)))<12*DEG;
+ const speedOK=speed>=38&&speed<=95,sinkOK=sink<850;
+ let score=1000-(inside?0:450)-(aligned?0:220)-(speedOK?0:Math.min(220,Math.abs(speed-65)*5))-(sinkOK?0:Math.min(220,(sink-850)*.35));
+ score=Math.max(0,Math.round(score));missionState.score=Math.max(missionState.score,score);
+ missionState.lastLanding=inside&&aligned&&speedOK&&sinkOK?"着陆优秀 · "+score+" 分":"着陆评分 "+score+" 分 · "+(!inside?"偏离跑道":!aligned?"方向未对正":!speedOK?"速度不理想":"接地过重");
+ if(missionState.airborne&&inside&&aligned&&speedOK&&sinkOK&&(missionState.id==="landing"||(missionState.id==="circuit"&&missionState.index>=currentMission().checkpoints.length)))missionState.completed=true;
+ refreshMissionUI();toast(missionState.lastLanding);
+}
+function updateMission(){
+ if(!s.onGround)missionState.airborne=true;
+ const m=currentMission();
+ if(missionState.id==="circuit"&&!missionState.completed&&missionState.index<m.checkpoints.length){
+  const p=m.checkpoints[missionState.index],d=Math.hypot(s.pos.x-p.x,s.pos.z-p.z);
+  if(d<65&&s.pos.y>35&&s.pos.y<450){missionState.index++;missionState.score+=150;toast("航点通过："+p.label);refreshMissionUI()}
+ }
+ if(missionState.completed)waypointMeshes.forEach(x=>x.visible=false);
+}
 const keys=new Set();let last=performance.now(),toastTimer;
 const mouseFlight={x:0,y:0,active:false,startX:0,startY:0};
 const orbit={yaw:Math.PI,pitch:.22,distance:34,dragging:false,lastX:0,lastY:0};
@@ -58,6 +92,13 @@ $('autopilot').onclick=()=>{s.autopilot=!s.autopilot;sync();toast(s.autopilot?'�
 $('camera').onchange=e=>{s.camera=e.target.value;toast('视角：'+cameraNames[s.camera])};
 $('cycleCamera').onclick=cycleCamera;
 $('difficulty').onchange=e=>{s.assist=e.target.value;toast('操纵辅助：'+({easy:'辅助驾驶',normal:'标准',realistic:'真实操纵'}[s.assist]))};
+$("missionSelect").onchange=e=>setMission(e.target.value);
+$("weatherPreset").onchange=e=>{
+ const presets={clear:{wind:0,gust:0,visibility:8500,label:"晴朗"},breeze:{wind:8,gust:2,visibility:7000,label:"微风"},gusty:{wind:15,gust:8,visibility:5200,label:"阵风"},fog:{wind:3,gust:0,visibility:1500,label:"低能见度"},storm:{wind:22,gust:12,visibility:3000,label:"强风天气"}};
+ const w=presets[e.target.value];s.wind=w.wind;s.gust=w.gust;$("wind").value=String(w.wind<=0?0:w.wind<=5?5:w.wind<=12?12:20);$("gust").value=String(w.gust<=0?0:w.gust<=3?3:w.gust<=7?7:12);scene.fog.near=Math.max(250,w.visibility*.18);scene.fog.far=w.visibility;scene.background.set(e.target.value==="fog"?0x9aaeb5:e.target.value==="storm"?0x526574:0x9bc8dd);toast("天气："+w.label+" · 风 "+w.wind+" kt");
+};
+$("tutorialToggle").onclick=()=>{const on=$("tutorialToggle").dataset.on!=="1";$("tutorialToggle").dataset.on=on?"1":"0";$("tutorialToggle").textContent=on?"关闭教学":"开启教学";$("tutorialText").textContent=on?"教学：启动发动机 → 释放刹车 → 推油门起飞。":"教学已关闭";};
+setMission("circuit");
 const canvas=$('view');
 canvas.addEventListener('contextmenu',e=>e.preventDefault());
 canvas.addEventListener('pointerdown',e=>{
@@ -88,6 +129,7 @@ function showHelp(show){$('modal').classList.toggle('hidden',!show)}$('help').on
 addEventListener('keydown',e=>{if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight',' '].includes(e.key))e.preventDefault();if(e.repeat)return;let k=e.key.toLowerCase();keys.add(k);if(k==='h')showHelp($('modal').classList.contains('hidden'));if(k==='v')cycleCamera();if(['1','2','3','4'].includes(k))setCamera(cameraModes[+k-1]);if(k==='i')$('engine').click();if(k==='g')$('gear').click();if(k==='b')$('brake').click();if(k==='f'){s.flaps=s.flaps===0?10:s.flaps===10?20:s.flaps===20?30:0;sync()}if(k==='p')pause();if(k==='r')reset()});
 addEventListener('keyup',e=>keys.delete(e.key.toLowerCase()));addEventListener('blur',()=>{keys.clear();releasePointer()});
 function physics(dt){
+const wasGround=s.onGround;
 const manualA=(keys.has('a')||keys.has('arrowleft')?-1:0)+(keys.has('d')||keys.has('arrowright')?1:0);
 const manualE=(keys.has('w')||keys.has('arrowdown')?1:0)+(keys.has('s')||keys.has('arrowup')?-1:0);
 const manualR=(keys.has('q')?-1:0)+(keys.has('e')?1:0);
@@ -124,7 +166,8 @@ s.vel.addScaledVector(acceleration,dt);
 if(s.onGround){const rolling=s.brake?3.8:.08;s.vel.x*=Math.max(0,1-dt*rolling);s.vel.z*=Math.max(0,1-dt*rolling)}
 else s.vel.multiplyScalar(Math.max(0,1-dt*.002));
 s.pos.addScaledVector(s.vel,dt);
-if(s.pos.y<=0){s.pos.y=0;if(s.vel.y<0)s.vel.y=0;s.onGround=true;s.vel.y=0}else s.onGround=false;
+if(s.pos.y<=0){s.pos.y=0;const impactVy=s.vel.y;s.onGround=true;if(!wasGround)handleLanding(impactVy);if(s.vel.y<0)s.vel.y=0;s.vel.y=0}else s.onGround=false;
+updateMission();
 if(s.onGround&&s.vel.length()<.6&&s.brake)s.vel.set(0,0,0);
 s.fuel=Math.max(0,s.fuel-(s.engine?dt*(.000012+s.throttle*.000035):0));if(!s.fuel){s.engine=false;s.throttle=0}
 s.temp=lerp(s.temp,s.engine?75+s.throttle*25:20,dt*.025);s.vs=s.vel.y*196.85;
@@ -140,7 +183,7 @@ else if(s.camera==='orbit'){
  camera.position.lerp(desired,Math.min(1,dt*5));camera.lookAt(target);
 }
 else{chase.copy(plane.position).add(new THREE.Vector3(0,8,-24).applyAxisAngle(new THREE.Vector3(0,1,0),s.yaw));camera.position.lerp(chase,Math.min(1,dt*3));look.copy(plane.position).add(new THREE.Vector3(0,1,12).applyAxisAngle(new THREE.Vector3(0,1,0),s.yaw));camera.lookAt(look)}}
-function hud(){let speed=(s.airSpeed??s.vel.length())/KNOT,groundSpeed=s.vel.length()/KNOT,hdg=Math.round((s.yaw/DEG+360)%360);$('speed').textContent=Math.round(speed);$('alt').textContent=Math.round(s.pos.y*FT)+' ft';$('vsi').textContent=Math.round(s.vs)+' fpm';$('hdg').textContent=String(hdg).padStart(3,'0')+'°';$('gs').textContent=Math.round(groundSpeed)+' kt';$('pitch').textContent=(s.pitch/DEG).toFixed(1)+'°';$('bank').textContent=(s.roll/DEG).toFixed(1)+'°';$('aoa').textContent=(s.aero.aoa/DEG).toFixed(1)+'°';$('slip').textContent=(s.aero.sideslip/DEG).toFixed(1)+'°';$('load').textContent=(s.aero.loadFactor||0).toFixed(2)+' G';$('rpm').textContent=Math.round(s.rpm);$('fuel').textContent=Math.round(s.fuel*100)+'%';$('temp').textContent=Math.round(s.temp)+'°C';$('engineState').textContent=s.engine?'运行中':'关闭';$('flightState').textContent=s.onGround?'地面 / TAXI':'空中 / AIRBORNE';$('compass').textContent=String(hdg).padStart(3,'0')+'°';$('clock').textContent='SIM '+new Date().toLocaleTimeString('zh-CN');$('hint').textContent=s.stallWarning?'失速警告：降低迎角并恢复空速':s.autopilot?'自动驾驶：'+(s.targetAltitude)+' ft / '+String(Math.round(s.targetHeading)).padStart(3,'0')+'°':s.onGround?'地面：启动发动机、释放刹车并逐渐增加油门':'空中：保持空速，协调转弯并注意失速';
+function hud(){refreshMissionUI();let speed=(s.airSpeed??s.vel.length())/KNOT,groundSpeed=s.vel.length()/KNOT,hdg=Math.round((s.yaw/DEG+360)%360);$('speed').textContent=Math.round(speed);$('alt').textContent=Math.round(s.pos.y*FT)+' ft';$('vsi').textContent=Math.round(s.vs)+' fpm';$('hdg').textContent=String(hdg).padStart(3,'0')+'°';$('gs').textContent=Math.round(groundSpeed)+' kt';$('pitch').textContent=(s.pitch/DEG).toFixed(1)+'°';$('bank').textContent=(s.roll/DEG).toFixed(1)+'°';$('aoa').textContent=(s.aero.aoa/DEG).toFixed(1)+'°';$('slip').textContent=(s.aero.sideslip/DEG).toFixed(1)+'°';$('load').textContent=(s.aero.loadFactor||0).toFixed(2)+' G';$('rpm').textContent=Math.round(s.rpm);$('fuel').textContent=Math.round(s.fuel*100)+'%';$('temp').textContent=Math.round(s.temp)+'°C';$('engineState').textContent=s.engine?'运行中':'关闭';$('flightState').textContent=s.onGround?'地面 / TAXI':'空中 / AIRBORNE';$('compass').textContent=String(hdg).padStart(3,'0')+'°';$('clock').textContent='SIM '+new Date().toLocaleTimeString('zh-CN');$('hint').textContent=$("tutorialToggle").dataset.on==="1"?"教学："+(s.onGround?(s.engine?(s.brake?"释放刹车并逐渐推油门":"继续增加油门准备起飞"):"按 I 启动发动机"):"保持姿态，完成航点并练习平稳着陆"):s.stallWarning?'失速警告：降低迎角并恢复空速':s.autopilot?'自动驾驶：'+(s.targetAltitude)+' ft / '+String(Math.round(s.targetHeading)).padStart(3,'0')+'°':s.onGround?'地面：启动发动机、释放刹车并逐渐增加油门':'空中：保持空速，协调转弯并注意失速';
 cockpit.update({airspeed:s.airSpeed??0,altitude:s.pos.y*FT,vs:s.vs,heading:s.yaw,pitch:s.pitch,roll:s.roll});
 const h=document.querySelector('.horizon');h.style.transform='rotate('+(-s.roll/DEG)+'deg) translateY('+(s.pitch*90)+'px)';}
 function frame(now){requestAnimationFrame(frame);let dt=Math.min(.04,(now-last)/1000||0);last=now;if(!s.paused){physics(dt);update3D(dt);hud()}renderer.render(scene,camera)}requestAnimationFrame(frame);
