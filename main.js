@@ -1,4 +1,6 @@
 import * as THREE from 'three';
+import { TRAINER_AIRCRAFT } from './src/aircraft-config.js';
+import { calculateAerodynamics, windVector } from './src/flight-model.js';
 const $=id=>document.getElementById(id), clamp=(x,a,b)=>Math.max(a,Math.min(b,x)), lerp=(a,b,t)=>a+(b-a)*t;
 const DEG=Math.PI/180,KNOT=.514444,FT=3.28084;
 const scene=new THREE.Scene();scene.background=new THREE.Color(0x9bc8dd);scene.fog=new THREE.Fog(0x9bc8dd,1800,8500);
@@ -26,48 +28,74 @@ const propeller=new THREE.Group();plane.add(propeller);propeller.position.z=6.7;
 const wheels=[];for(let x of [-2.3,2.3]){part(new THREE.CylinderGeometry(.08,.1,1.3,8),metal,plane,x,-.8,1.1);let w=part(new THREE.CylinderGeometry(.48,.48,.22,16),rubber,plane,x,-1.35,1.1);w.rotation.z=Math.PI/2;wheels.push(w)}
 const tailWheel=part(new THREE.CylinderGeometry(.22,.22,.13,12),rubber,plane,0,-.75,-5.7);tailWheel.rotation.z=Math.PI/2;
 const lamp=new THREE.SpotLight(0xffedc8,0,260,Math.PI/7,.5,1);plane.add(lamp);lamp.position.set(0,-.1,5.8);lamp.target.position.set(0,-2,80);plane.add(lamp.target);
-const s={pos:new THREE.Vector3(),vel:new THREE.Vector3(),yaw:0,pitch:0,roll:0,throttle:0,mixture:1,prop:1,trim:0,aileron:0,elevator:0,rudder:0,flaps:0,gear:true,brake:true,engine:false,paused:false,light:false,fuel:1,temp:20,rpm:0,wind:0,camera:'chase',onGround:true,vs:0};
+const s={pos:new THREE.Vector3(),vel:new THREE.Vector3(),yaw:0,pitch:0,roll:0,throttle:0,mixture:1,prop:1,trim:0,aileron:0,elevator:0,rudder:0,flaps:0,gear:true,brake:true,engine:false,paused:false,light:false,fuel:1,temp:20,rpm:0,wind:0,windDirection:0,gust:0,autopilot:false,targetHeading:0,targetAltitude:1000,aero:{airspeed:0,aoa:0,sideslip:0,loadFactor:1,stallWarning:false},camera:'chase',onGround:true,vs:0};
 const keys=new Set();let last=performance.now(),toastTimer;
 function toast(msg){$('toast').textContent=msg;$('toast').classList.add('show');clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('toast').classList.remove('show'),2000)}
 function sync(){for(let [id,v] of [['throttle',s.throttle*100],['mixture',s.mixture*100],['prop',s.prop*100],['trim',s.trim*100]])$(id).value=Math.round(v);for(let [id,v] of [['throttleVal',s.throttle*100],['mixtureVal',s.mixture*100],['propVal',s.prop*100],['trimVal',s.trim*100]])$(id).textContent=Math.round(v)+'%';
-$('engine').textContent=s.engine?'关闭':'启动';$('engine').classList.toggle('active',s.engine);$('gear').textContent=s.gear?'放下':'收起';$('gear').classList.toggle('active',s.gear);$('brake').textContent=s.brake?'施加':'释放';$('brake').classList.toggle('active',s.brake);$('lamp').textContent=s.light?'开启':'关闭';$('lamp').classList.toggle('active',s.light);$('flapState').textContent=s.flaps+'°';$('gearState').textContent=s.gear?'放下':'收起';document.querySelectorAll('[data-flap]').forEach(b=>b.classList.toggle('active',+b.dataset.flap===s.flaps))}
+$('engine').textContent=s.engine?'关闭':'启动';$('engine').classList.toggle('active',s.engine);
+$('autopilot').textContent=s.autopilot?'断开自动驾驶':'接通自动驾驶';$('autopilot').classList.toggle('active',s.autopilot);$('gear').textContent=s.gear?'放下':'收起';$('gear').classList.toggle('active',s.gear);$('brake').textContent=s.brake?'施加':'释放';$('brake').classList.toggle('active',s.brake);$('lamp').textContent=s.light?'开启':'关闭';$('lamp').classList.toggle('active',s.light);$('flapState').textContent=s.flaps+'°';$('gearState').textContent=s.gear?'放下':'收起';document.querySelectorAll('[data-flap]').forEach(b=>b.classList.toggle('active',+b.dataset.flap===s.flaps))}
 for(let [id,key] of [['throttle','throttle'],['mixture','mixture'],['prop','prop'],['trim','trim']])$(id).oninput=e=>{s[key]=Number(e.target.value)/(id==='trim'?100:100);sync()};
 $('engine').onclick=()=>{s.engine=!s.engine;toast(s.engine?'发动机启动':'发动机关闭');sync()};
 $('gear').onclick=()=>{if(s.onGround&&!s.gear){toast('飞机在地面，不能收起起落架');return}s.gear=!s.gear;sync()};
 $('brake').onclick=()=>{s.brake=!s.brake;sync()};$('lamp').onclick=()=>{s.light=!s.light;lamp.intensity=s.light?5:0;sync()};
 document.querySelectorAll('[data-flap]').forEach(b=>b.onclick=()=>{s.flaps=+b.dataset.flap;sync()});
-$('wind').onchange=e=>{s.wind=+e.target.value;toast('风况已更新：'+s.wind+' kt')};$('camera').onchange=e=>s.camera=e.target.value;
+$('wind').onchange=e=>{s.wind=+e.target.value;toast('风速：'+s.wind+' kt')};
+$('windDirection').onchange=e=>{s.windDirection=+e.target.value;toast('风向已更新')};
+$('gust').onchange=e=>{s.gust=+e.target.value;toast('阵风强度：'+s.gust+' kt')};
+$('targetHeading').oninput=e=>{s.targetHeading=+e.target.value;$('targetHeadingValue').textContent=String(Math.round(s.targetHeading)).padStart(3,'0')+'°'};
+$('targetAltitude').oninput=e=>{s.targetAltitude=+e.target.value;$('targetAltitudeValue').textContent=s.targetAltitude+' ft'};
+$('autopilot').onclick=()=>{s.autopilot=!s.autopilot;sync();toast(s.autopilot?'自动驾驶已接通':'自动驾驶已断开')};
+$('camera').onchange=e=>s.camera=e.target.value;
 function pause(){s.paused=!s.paused;$('pause').textContent=s.paused?'继续模拟':'暂停模拟';toast(s.paused?'模拟暂停':'模拟继续')}
 $('pause').onclick=pause;
-function reset(){Object.assign(s,{pos:new THREE.Vector3(),vel:new THREE.Vector3(),yaw:0,pitch:0,roll:0,throttle:0,mixture:1,prop:1,trim:0,aileron:0,elevator:0,rudder:0,flaps:0,gear:true,brake:true,engine:false,paused:false,light:false,fuel:1,temp:20,rpm:0,onGround:true,vs:0});lamp.intensity=0;$('pause').textContent='暂停模拟';sync();toast('飞行状态已重置')}
+function reset(){Object.assign(s,{pos:new THREE.Vector3(),vel:new THREE.Vector3(),yaw:0,pitch:0,roll:0,throttle:0,mixture:1,prop:1,trim:0,aileron:0,elevator:0,rudder:0,flaps:0,gear:true,brake:true,engine:false,autopilot:false,paused:false,light:false,fuel:1,temp:20,rpm:0,onGround:true,vs:0});lamp.intensity=0;$('pause').textContent='暂停模拟';sync();toast('飞行状态已重置')}
 $('reset').onclick=reset;
 function showHelp(show){$('modal').classList.toggle('hidden',!show)}$('help').onclick=()=>showHelp(true);$('close').onclick=()=>showHelp(false);
 addEventListener('keydown',e=>{if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight',' '].includes(e.key))e.preventDefault();if(e.repeat)return;let k=e.key.toLowerCase();keys.add(k);if(k==='h')showHelp($('modal').classList.contains('hidden'));if(k==='i')$('engine').click();if(k==='g')$('gear').click();if(k==='b')$('brake').click();if(k==='f'){s.flaps=s.flaps===0?10:s.flaps===10?20:s.flaps===20?30:0;sync()}if(k==='p')pause();if(k==='r')reset()});
 addEventListener('keyup',e=>keys.delete(e.key.toLowerCase()));addEventListener('blur',()=>keys.clear());
 function physics(dt){
-const a=(keys.has('a')||keys.has('arrowleft')?-1:0)+(keys.has('d')||keys.has('arrowright')?1:0),e=(keys.has('w')||keys.has('arrowdown')?1:0)+(keys.has('s')||keys.has('arrowup')?-1:0),r=(keys.has('q')?-1:0)+(keys.has('e')?1:0);
+const manualA=(keys.has('a')||keys.has('arrowleft')?-1:0)+(keys.has('d')||keys.has('arrowright')?1:0);
+const manualE=(keys.has('w')||keys.has('arrowdown')?1:0)+(keys.has('s')||keys.has('arrowup')?-1:0);
+const manualR=(keys.has('q')?-1:0)+(keys.has('e')?1:0);
+let a=manualA,e=manualE,r=manualR;
+if(s.autopilot){
+  const targetAlt=s.targetAltitude/FT,headingError=Math.atan2(Math.sin((s.targetHeading*DEG)-s.yaw),Math.cos((s.targetHeading*DEG)-s.yaw));
+  const targetBank=clamp(headingError*.85,-TRAINER_AIRCRAFT.maxBankRad,TRAINER_AIRCRAFT.maxBankRad);
+  a=clamp((targetBank-s.roll)*1.8,-1,1);
+  e=clamp((targetAlt-s.pos.y)*.00042-s.vel.y*.045,-.7,.7);
+  r=clamp(-(s.aero.sideslip||0)*1.8,-.5,.5);
+}
 s.aileron=lerp(s.aileron,a,Math.min(1,dt*4));s.elevator=lerp(s.elevator,e,Math.min(1,dt*3));s.rudder=lerp(s.rudder,r,Math.min(1,dt*3));
 if(keys.has('shift'))s.throttle=clamp(s.throttle+dt*.22,0,1);if(keys.has('control'))s.throttle=clamp(s.throttle-dt*.22,0,1);
 s.rpm=lerp(s.rpm,s.engine?650+s.throttle*1900*s.mixture:0,dt*1.7);propeller.rotation.z+=dt*s.rpm*.35;
-const speed=s.vel.length(),windVelocity=new THREE.Vector3(0,0,-s.wind*KNOT),airVelocity=s.vel.clone().sub(windVelocity),airspeed=airVelocity.length(),density=Math.exp(-Math.max(0,s.pos.y)/9000),dragCoefficient=.018+(s.gear?.018:0)+s.flaps*.0018,thrust=s.engine?s.throttle*s.mixture*s.prop*13.5*(s.rpm/2550):0;
-s.airSpeed=airspeed;s.stallWarning=false;
-const flapLift=s.flaps*.006,lift=.5*1.225*density*airspeed*airspeed*.0017*clamp((s.pitch+.08+flapLift)*2.3,-.2,1.25);
-const forward=new THREE.Vector3(Math.sin(s.yaw),0,Math.cos(s.yaw)),acc=forward.clone().multiplyScalar(thrust);acc.addScaledVector(airVelocity,-dragCoefficient*airspeed);acc.y+=lift-9.81;
-s.yaw+=(Math.sin(s.roll)*Math.min(1.8,speed/45)*.75+s.rudder*.32)*dt;s.roll=clamp(s.roll+(s.aileron*.75-s.roll*.10)*dt,-Math.PI/2,Math.PI/2);
-s.pitch=clamp(lerp(s.pitch,s.elevator*.28+s.trim*.13,dt*(speed>12?1.05:.6)),-.48,.55);
-const stall=s.flaps>=20?20:25,stallFactor=clamp((stall-airspeed)/stall,0,1);s.stallWarning=airspeed<stall+5;if(stallFactor>.01&&s.pos.y>3){s.pitch-=stallFactor*dt*.22;s.vel.y-=stallFactor*dt*5}
-acc.y+=Math.sin(s.pitch)*Math.min(8,speed*.13);s.vel.addScaledVector(acc,dt);
-if(s.brake&&s.onGround)s.vel.multiplyScalar(Math.max(0,1-dt*3.8));else s.vel.multiplyScalar(Math.max(0,1-dt*(.018+speed*.0003)));
-s.pos.addScaledVector(s.vel,dt);if(s.pos.y<=0){s.pos.y=0;if(s.vel.y<0)s.vel.y=0;s.onGround=true;s.vel.y=0}else s.onGround=false;
+const wind=windVector(s.wind,s.windDirection,s.gust,performance.now()/1000);
+const aero=calculateAerodynamics({velocity:[s.vel.x,s.vel.y,s.vel.z],wind,yaw:s.yaw,pitch:s.pitch,roll:s.roll,flaps:s.flaps,gear:s.gear,altitude:s.pos.y},TRAINER_AIRCRAFT);
+s.aero=aero;s.airSpeed=aero.airspeed;s.stallWarning=aero.stallWarning;
+const thrustN=s.engine?s.throttle*s.mixture*s.prop*TRAINER_AIRCRAFT.maxThrustN*(s.rpm/2550):0;
+const forward=new THREE.Vector3(...aero.forward);
+const acceleration=forward.multiplyScalar(thrustN/TRAINER_AIRCRAFT.massKg)
+  .add(new THREE.Vector3(...aero.lift))
+  .add(new THREE.Vector3(...aero.drag));
+acceleration.y-=9.80665;
+s.yaw+=(Math.sin(s.roll)*Math.min(1.8,aero.airspeed/45)*.75+s.rudder*.32)*dt;
+s.roll=clamp(s.roll+(s.aileron*.75-s.roll*.10)*dt,-TRAINER_AIRCRAFT.maxBankRad,TRAINER_AIRCRAFT.maxBankRad);
+s.pitch=clamp(lerp(s.pitch,s.elevator*.28+s.trim*.13,dt*(aero.airspeed>12?1.05:.6)),-TRAINER_AIRCRAFT.maxPitchRad,TRAINER_AIRCRAFT.maxPitchRad);
+if(aero.stallRatio>.01&&s.pos.y>3){s.pitch-=aero.stallRatio*dt*.22;s.vel.y-=aero.stallRatio*dt*4}
+s.vel.addScaledVector(acceleration,dt);
+if(s.onGround){const rolling=s.brake?3.8:.08;s.vel.x*=Math.max(0,1-dt*rolling);s.vel.z*=Math.max(0,1-dt*rolling)}
+else s.vel.multiplyScalar(Math.max(0,1-dt*.002));
+s.pos.addScaledVector(s.vel,dt);
+if(s.pos.y<=0){s.pos.y=0;if(s.vel.y<0)s.vel.y=0;s.onGround=true;s.vel.y=0}else s.onGround=false;
 if(s.onGround&&s.vel.length()<.6&&s.brake)s.vel.set(0,0,0);
-s.fuel=Math.max(0,s.fuel-(s.engine?dt*(.000012+s.throttle*.000035):0));if(!s.fuel)s.engine=false;s.temp=lerp(s.temp,s.engine?75+s.throttle*25:20,dt*.025);s.vs=s.vel.y*196.85;
+s.fuel=Math.max(0,s.fuel-(s.engine?dt*(.000012+s.throttle*.000035):0));if(!s.fuel){s.engine=false;s.throttle=0}
+s.temp=lerp(s.temp,s.engine?75+s.throttle*25:20,dt*.025);s.vs=s.vel.y*196.85;
 }
 const chase=new THREE.Vector3(),look=new THREE.Vector3();
 function update3D(dt){plane.position.copy(s.pos);plane.rotation.order='YXZ';plane.rotation.set(s.pitch,s.yaw,-s.roll);wheels.forEach(w=>w.position.y=-1.35+(s.gear?0:.8));tailWheel.position.y=-.75+(s.gear?0:.8);
 if(s.camera==='cockpit'){camera.position.copy(plane.position).add(new THREE.Vector3(0,1.15,1).applyAxisAngle(new THREE.Vector3(0,1,0),s.yaw));camera.lookAt(plane.position.clone().add(new THREE.Vector3(Math.sin(s.yaw)*80,0,Math.cos(s.yaw)*80)))}
 else if(s.camera==='tower'){camera.position.lerp(new THREE.Vector3(180,110,260),dt*.8);camera.lookAt(plane.position)}
 else{chase.copy(plane.position).add(new THREE.Vector3(0,8,-24).applyAxisAngle(new THREE.Vector3(0,1,0),s.yaw));camera.position.lerp(chase,Math.min(1,dt*3));look.copy(plane.position).add(new THREE.Vector3(0,1,12).applyAxisAngle(new THREE.Vector3(0,1,0),s.yaw));camera.lookAt(look)}}
-function hud(){let speed=(s.airSpeed??s.vel.length())/KNOT,groundSpeed=s.vel.length()/KNOT,hdg=Math.round((s.yaw/DEG+360)%360);$('speed').textContent=Math.round(speed);$('alt').textContent=Math.round(s.pos.y*FT)+' ft';$('vsi').textContent=Math.round(s.vs)+' fpm';$('hdg').textContent=String(hdg).padStart(3,'0')+'°';$('gs').textContent=Math.round(groundSpeed)+' kt';$('pitch').textContent=(s.pitch/DEG).toFixed(1)+'°';$('bank').textContent=(s.roll/DEG).toFixed(1)+'°';$('rpm').textContent=Math.round(s.rpm);$('fuel').textContent=Math.round(s.fuel*100)+'%';$('temp').textContent=Math.round(s.temp)+'°C';$('engineState').textContent=s.engine?'运行中':'关闭';$('flightState').textContent=s.onGround?'地面 / TAXI':'空中 / AIRBORNE';$('compass').textContent=String(hdg).padStart(3,'0')+'°';$('clock').textContent='SIM '+new Date().toLocaleTimeString('zh-CN');$('hint').textContent=s.onGround?'地面：启动发动机、释放刹车并逐渐增加油门':s.stallWarning?'失速警告：空速接近失速范围，平顺减小迎角并恢复速度':'空中：保持空速，协调转弯并注意失速';
+function hud(){let speed=(s.airSpeed??s.vel.length())/KNOT,groundSpeed=s.vel.length()/KNOT,hdg=Math.round((s.yaw/DEG+360)%360);$('speed').textContent=Math.round(speed);$('alt').textContent=Math.round(s.pos.y*FT)+' ft';$('vsi').textContent=Math.round(s.vs)+' fpm';$('hdg').textContent=String(hdg).padStart(3,'0')+'°';$('gs').textContent=Math.round(groundSpeed)+' kt';$('pitch').textContent=(s.pitch/DEG).toFixed(1)+'°';$('bank').textContent=(s.roll/DEG).toFixed(1)+'°';$('aoa').textContent=(s.aero.aoa/DEG).toFixed(1)+'°';$('slip').textContent=(s.aero.sideslip/DEG).toFixed(1)+'°';$('load').textContent=(s.aero.loadFactor||0).toFixed(2)+' G';$('rpm').textContent=Math.round(s.rpm);$('fuel').textContent=Math.round(s.fuel*100)+'%';$('temp').textContent=Math.round(s.temp)+'°C';$('engineState').textContent=s.engine?'运行中':'关闭';$('flightState').textContent=s.onGround?'地面 / TAXI':'空中 / AIRBORNE';$('compass').textContent=String(hdg).padStart(3,'0')+'°';$('clock').textContent='SIM '+new Date().toLocaleTimeString('zh-CN');$('hint').textContent=s.stallWarning?'失速警告：降低迎角并恢复空速':s.autopilot?'自动驾驶：'+(s.targetAltitude)+' ft / '+String(Math.round(s.targetHeading)).padStart(3,'0')+'°':s.onGround?'地面：启动发动机、释放刹车并逐渐增加油门':'空中：保持空速，协调转弯并注意失速';
 const h=document.querySelector('.horizon');h.style.transform='rotate('+(-s.roll/DEG)+'deg) translateY('+(s.pitch*90)+'px')}
 function frame(now){requestAnimationFrame(frame);let dt=Math.min(.04,(now-last)/1000||0);last=now;if(!s.paused){physics(dt);update3D(dt);hud()}renderer.render(scene,camera)}requestAnimationFrame(frame);
 addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(devicePixelRatio,1.7))});sync();toast('欢迎来到 SKYBOUND · 按 H 查看操作指南');
