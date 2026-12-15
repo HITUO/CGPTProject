@@ -1,0 +1,58 @@
+name: Publish SKYBOUND 9.0.0
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - .github/workflows/publish-skybound-v9.yml
+      - main.js
+      - index.html
+      - style.css
+      - README.md
+      - RELEASE_NOTES_v9.0.0.md
+      - src/*.js
+
+permissions:
+  contents: write
+
+jobs:
+  validate-and-release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out release source
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Validate JavaScript syntax
+        run: |
+          node --input-type=module --check < main.js
+          for file in src/*.js; do
+            node --input-type=module --check < "$file"
+          done
+      - name: Validate SKYBOUND 9.0 gameplay hooks
+        run: |
+          node --input-type=module <<'NODE'
+          import fs from 'node:fs';
+          const html = fs.readFileSync('index.html', 'utf8');
+          const js = fs.readFileSync('main.js', 'utf8');
+          const modes = ['free','training','timeTrial','crosswind','instrument','engineOut','aerobatics','precision','waypointRace','lowLevel'];
+          for (const mode of modes) {
+            if (!js.includes(mode + ':') || !html.includes('value="' + mode + '"')) throw new Error('Missing playable mode integration: ' + mode);
+          }
+          for (const hook of ['setFlightMode','tickFlightMode','updateMission','minAltitude','maxAltitude']) {
+            if (!js.includes(hook)) throw new Error('Missing gameplay hook: ' + hook);
+          }
+          if (!js.includes('航点 ')) throw new Error('Missing checkpoint progress feedback');
+          console.log('SKYBOUND 9.0: ten modes, timed challenges, altitude gates and progress UI OK');
+          NODE
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v9.0.0
+          target_commitish: ${{ github.sha }}
+          name: SKYBOUND 9.0.0
+          body_path: RELEASE_NOTES_v9.0.0.md
+          draft: false
+          prerelease: false
