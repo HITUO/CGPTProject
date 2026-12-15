@@ -8,3 +8,10 @@
 .controls .autopilot.active{background:#14534c;border-color:#6ee0bb;color:#d7fff0}
 .telemetry .grid{row-gap:11px}
 @media(max-width:760px){.controls{max-height:calc(100vh - 110px)}}
+
+/* SKYBOUND 4.0: mouse-first controls and view switching */
+#view{touch-action:none;cursor:crosshair}
+.top{gap:10px}
+#cycleCamera{border-color:#77e4e866;color:var(--cyan)}
+.panel select{max-width:160px}
+@media(max-width:760px){.top{gap:5px}.top button{padding:6px;font-size:9px}.telemetry{max-height:48vh;overflow:auto}}
