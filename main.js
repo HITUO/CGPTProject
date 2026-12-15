@@ -67,6 +67,66 @@ const missions={
  landing:{name:"起降挑战",checkpoints:[],description:"完成一次起飞，并在跑道范围内平稳着陆。"}
 };
 const missionState={id:"circuit",index:0,airborne:false,completed:false,score:0,lastLanding:"尚未着陆"};
+
+// SKYBOUND 7.0: lightweight flight recorder and deterministic state playback.
+const recorder={records:[],recording:false,elapsed:0,lastCapture:0,distance:0,lastPosition:null,maxAltitude:0,maxSpeed:0};
+const replay={active:false,time:0,duration:0};
+function captureFlight(dt){
+ recorder.elapsed+=dt;
+ if(recorder.lastPosition)recorder.distance+=s.pos.distanceTo(recorder.lastPosition);
+ recorder.lastPosition=s.pos.clone();
+ recorder.maxAltitude=Math.max(recorder.maxAltitude,s.pos.y*FT);
+ recorder.maxSpeed=Math.max(recorder.maxSpeed,(s.airSpeed??s.vel.length())/KNOT);
+ if(recorder.elapsed-recorder.lastCapture<.2)return;
+ recorder.lastCapture=recorder.elapsed;
+ recorder.records.push({t:recorder.elapsed,x:s.pos.x,y:s.pos.y,z:s.pos.z,yaw:s.yaw,pitch:s.pitch,roll:s.roll,speed:(s.airSpeed??s.vel.length())/KNOT,alt:s.pos.y*FT,vs:s.vs,throttle:s.throttle,rpm:s.rpm,fuel:s.fuel,aoa:s.aero.aoa/DEG,bank:s.roll/DEG,heading:(s.yaw/DEG+360)%360});
+ if(recorder.records.length>1800)recorder.records.shift();
+ const status=$("recStatus");if(status)status.textContent="录制中 · "+recorder.records.length+" 点";
+}
+function stopRecording(){
+ recorder.recording=false;
+ $("recordFlight").textContent="开始录制";
+ $("recStatus").textContent="已记录 "+recorder.records.length+" 点";
+}
+function startRecording(){
+ if(replay.active)stopReplay();
+ recorder.records=[];recorder.elapsed=0;recorder.lastCapture=0;recorder.distance=0;recorder.lastPosition=s.pos.clone();recorder.maxAltitude=s.pos.y*FT;recorder.maxSpeed=0;recorder.recording=true;
+ $("recordFlight").textContent="停止录制";$("recStatus").textContent="录制中 · 0 点";toast("飞行记录已开始");
+}
+function stopReplay(){
+ replay.active=false;$("replayFlight").textContent="播放回放";$("replaySeek").disabled=true;
+ $("recStatus").textContent="回放已停止";
+}
+function startReplay(){
+ if(recorder.records.length<2){toast("至少需要 2 个记录点才能回放");return}
+ stopRecording();replay.active=true;replay.time=0;replay.duration=recorder.records[recorder.records.length-1].t-recorder.records[0].t;
+ $("replayFlight").textContent="回放中…";$("replaySeek").disabled=false;$("replaySeek").max=Math.round(replay.duration*1000);$("replaySeek").value=0;
+ $("recStatus").textContent="回放中 · 0.0 / "+replay.duration.toFixed(1)+" 秒";s.paused=false;$("pause").textContent="暂停模拟";
+}
+function updateReplay(dt){
+ replay.time=Math.min(replay.duration,replay.time+dt);
+ const rows=recorder.records,base=rows[0].t,target=base+replay.time;
+ let i=0;while(i<rows.length-2&&rows[i+1].t<target)i++;
+ const a=rows[i],b=rows[Math.min(i+1,rows.length-1)],f=clamp((target-a.t)/Math.max(.001,b.t-a.t),0,1);
+ const mix=(k)=>a[k]+(b[k]-a[k])*f,angle=(k)=>a[k]+Math.atan2(Math.sin(b[k]-a[k]),Math.cos(b[k]-a[k]))*f;
+ s.pos.set(mix("x"),mix("y"),mix("z"));s.yaw=angle("yaw");s.pitch=angle("pitch");s.roll=angle("roll");
+ s.airSpeed=mix("speed")*KNOT;s.vs=mix("vs");s.throttle=mix("throttle");s.rpm=mix("rpm");s.fuel=mix("fuel");
+ s.aero={...s.aero,airspeed:s.airSpeed,aoa:mix("aoa")*DEG,loadFactor:1};
+ s.vel.set((b.x-a.x)/Math.max(.001,b.t-a.t), (b.y-a.y)/Math.max(.001,b.t-a.t), (b.z-a.z)/Math.max(.001,b.t-a.t));
+ $("replaySeek").value=Math.round(replay.time*1000);$("recStatus").textContent="回放中 · "+replay.time.toFixed(1)+" / "+replay.duration.toFixed(1)+" 秒";
+ if(replay.time>=replay.duration)stopReplay();
+}
+function exportFlightCSV(){
+ if(!recorder.records.length){toast("没有可导出的飞行记录");return}
+ const keys=Object.keys(recorder.records[0]),csv=[keys.join(","),...recorder.records.map(r=>keys.map(k=>Number(r[k]).toFixed(4)).join(","))].join("\n");
+ const url=URL.createObjectURL(new Blob(["\uFEFF"+csv],{type:"text/csv;charset=utf-8"})),a=document.createElement("a");
+ a.href=url;a.download="skybound-flight-"+new Date().toISOString().replace(/[:.]/g,"-")+".csv";a.click();URL.revokeObjectURL(url);toast("CSV 飞行数据已导出");
+}
+$("recordFlight").onclick=()=>recorder.recording?stopRecording():startRecording();
+$("replayFlight").onclick=()=>replay.active?stopReplay():startReplay();
+$("exportFlight").onclick=exportFlightCSV;
+$("replaySeek").oninput=e=>{if(!replay.active)return;replay.time=Number(e.target.value)/1000;updateReplay(0)};
+
 const waypointGroup=new THREE.Group();scene.add(waypointGroup);
 const waypointMeshes=[];
 for(let i=0;i<8;i++){const ring=new THREE.Mesh(new THREE.TorusGeometry(28,2.2,8,32),new THREE.MeshBasicMaterial({color:0x69f3d5,transparent:true,opacity:.85}));ring.rotation.x=Math.PI/2;waypointGroup.add(ring);waypointMeshes.push(ring)}
@@ -161,7 +221,7 @@ canvas.addEventListener('pointercancel',releasePointer);
 canvas.addEventListener('wheel',e=>{if(s.camera==='orbit'){orbit.distance=clamp(orbit.distance+e.deltaY*.025,10,90);e.preventDefault()}},{passive:false});
 function pause(){s.paused=!s.paused;$('pause').textContent=s.paused?'继续模拟':'暂停模拟';toast(s.paused?'模拟暂停':'模拟继续')}
 $('pause').onclick=pause;
-function reset(){Object.assign(s,{pos:new THREE.Vector3(),vel:new THREE.Vector3(),yaw:0,pitch:0,roll:0,p:0,q:0,r:0,throttle:0,mixture:1,prop:1,trim:0,aileron:0,elevator:0,rudder:0,flaps:0,gear:true,brake:true,engine:false,autopilot:false,paused:false,light:false,fuel:1,temp:20,rpm:0,onGround:true,vs:0});lamp.intensity=0;$('pause').textContent='暂停模拟';setMission(missionState.id);sync();toast('飞行状态已重置')}
+function reset(){if(replay.active)stopReplay();if(recorder.recording)stopRecording();Object.assign(s,{pos:new THREE.Vector3(),vel:new THREE.Vector3(),yaw:0,pitch:0,roll:0,p:0,q:0,r:0,throttle:0,mixture:1,prop:1,trim:0,aileron:0,elevator:0,rudder:0,flaps:0,gear:true,brake:true,engine:false,autopilot:false,paused:false,light:false,fuel:1,temp:20,rpm:0,onGround:true,vs:0});lamp.intensity=0;$('pause').textContent='暂停模拟';setMission(missionState.id);sync();toast('飞行状态已重置')}
 $('reset').onclick=reset;
 function showHelp(show){$('modal').classList.toggle('hidden',!show)}$('help').onclick=()=>showHelp(true);$('close').onclick=()=>showHelp(false);
 addEventListener('keydown',e=>{if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight',' '].includes(e.key))e.preventDefault();if(e.repeat)return;let k=e.key.toLowerCase();keys.add(k);if(k==='h')showHelp($('modal').classList.contains('hidden'));if(k==='v')cycleCamera();if(['1','2','3','4'].includes(k))setCamera(cameraModes[+k-1]);if(k==='i')$('engine').click();if(k==='g')$('gear').click();if(k==='b')$('brake').click();if(k==='f'){s.flaps=s.flaps===0?10:s.flaps===10?20:s.flaps===20?30:0;sync()}if(k==='p')pause();if(k==='r')reset()});
@@ -234,5 +294,5 @@ function drawNavMap(){
 function hud(){refreshMissionUI();drawNavMap();let speed=(s.airSpeed??s.vel.length())/KNOT,groundSpeed=s.vel.length()/KNOT,hdg=Math.round((s.yaw/DEG+360)%360);$('speed').textContent=Math.round(speed);$('alt').textContent=Math.round(s.pos.y*FT)+' ft';$('vsi').textContent=Math.round(s.vs)+' fpm';$('hdg').textContent=String(hdg).padStart(3,'0')+'°';$('gs').textContent=Math.round(groundSpeed)+' kt';$('pitch').textContent=(s.pitch/DEG).toFixed(1)+'°';$('bank').textContent=(s.roll/DEG).toFixed(1)+'°';$('aoa').textContent=(s.aero.aoa/DEG).toFixed(1)+'°';$('slip').textContent=(s.aero.sideslip/DEG).toFixed(1)+'°';$('load').textContent=(s.aero.loadFactor||0).toFixed(2)+' G';$('rpm').textContent=Math.round(s.rpm);$('fuel').textContent=Math.round(s.fuel*100)+'%';$('temp').textContent=Math.round(s.temp)+'°C';$('engineState').textContent=s.engine?'运行中':'关闭';$('flightState').textContent=s.onGround?'地面 / TAXI':'空中 / AIRBORNE';$('compass').textContent=String(hdg).padStart(3,'0')+'°';$('clock').textContent='SIM '+new Date().toLocaleTimeString('zh-CN');$('hint').textContent=$("tutorialToggle").dataset.on==="1"?"教学："+(s.onGround?(s.engine?(s.brake?"释放刹车并逐渐推油门":"继续增加油门准备起飞"):"按 I 启动发动机"):"保持姿态，完成航点并练习平稳着陆"):s.stallWarning?'失速警告：降低迎角并恢复空速':s.autopilot?'自动驾驶：'+(s.targetAltitude)+' ft / '+String(Math.round(s.targetHeading)).padStart(3,'0')+'°':s.onGround?'地面：启动发动机、释放刹车并逐渐增加油门':'空中：保持空速，协调转弯并注意失速';
 cockpit.update({airspeed:s.airSpeed??0,altitude:s.pos.y*FT,vs:s.vs,heading:s.yaw,pitch:s.pitch,roll:s.roll});
 const h=document.querySelector('.horizon');h.style.transform='rotate('+(-s.roll/DEG)+'deg) translateY('+(s.pitch*90)+'px)';}
-function frame(now){requestAnimationFrame(frame);let dt=Math.min(.04,(now-last)/1000||0);last=now;if(!s.paused){physics(dt);environment.autoTime+=dt;applyDaylight(environment.autoTime);if(rain.visible){rain.position.set(s.pos.x,0,s.pos.z);const a=rainGeo.attributes.position;for(let i=0;i<rainCount;i++){let y=a.array[i*3+1]-dt*210;if(y<0){y=220+Math.random()*60;a.array[i*3]=(Math.random()-.5)*360;a.array[i*3+2]=(Math.random()-.5)*360}a.array[i*3+1]=y}a.needsUpdate=true}update3D(dt);hud()}renderer.render(scene,camera)}requestAnimationFrame(frame);
+function frame(now){requestAnimationFrame(frame);let dt=Math.min(.04,(now-last)/1000||0);last=now;if(!s.paused){if(replay.active)updateReplay(dt);else{physics(dt);if(recorder.recording)captureFlight(dt)}environment.autoTime+=dt;applyDaylight(environment.autoTime);if(rain.visible){rain.position.set(s.pos.x,0,s.pos.z);const a=rainGeo.attributes.position;for(let i=0;i<rainCount;i++){let y=a.array[i*3+1]-dt*210;if(y<0){y=220+Math.random()*60;a.array[i*3]=(Math.random()-.5)*360;a.array[i*3+2]=(Math.random()-.5)*360}a.array[i*3+1]=y}a.needsUpdate=true}update3D(dt);hud()}renderer.render(scene,camera)}requestAnimationFrame(frame);
 addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(devicePixelRatio,1.7))});sync();toast('欢迎来到 SKYBOUND · 按 H 查看操作指南');
