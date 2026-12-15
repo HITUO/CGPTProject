@@ -15,6 +15,7 @@
 <div><label>高度 ALT</label><b id="alt">0 ft</b></div><div><label>垂直速度 VSI</label><b id="vsi">0 fpm</b></div>
 <div><label>航向 HDG</label><b id="hdg">000°</b></div><div><label>地速 GS</label><b id="gs">0 kt</b></div>
 <div><label>俯仰 PITCH</label><b id="pitch">0.0°</b></div><div><label>坡度 BANK</label><b id="bank">0.0°</b></div>
+<div><label>迎角 AOA</label><b id="aoa">0.0°</b></div><div><label>侧滑 BETA</label><b id="slip">0.0°</b></div><div><label>过载 LOAD</label><b id="load">1.00 G</b></div>
 </div><hr><h3>发动机</h3>
 <div class="line"><span>状态</span><b id="engineState">关闭</b></div><div class="line"><span>RPM</span><b id="rpm">0</b></div><div class="line"><span>燃油</span><b id="fuel">100%</b></div><div class="line"><span>温度</span><b id="temp">20°C</b></div>
 <hr><h3>飞行构型</h3><div class="line"><span>襟翼</span><b id="flapState">0°</b></div><div class="line"><span>起落架</span><b id="gearState">放下</b></div>
@@ -30,14 +31,20 @@
 <div class="line"><span>刹车</span><button id="brake" class="active">施加</button></div>
 <div class="line"><span>着陆灯</span><button id="lamp">关闭</button></div>
 <div class="line"><span>襟翼</span><div class="group"><button data-flap="0" class="active">0°</button><button data-flap="10">10°</button><button data-flap="20">20°</button><button data-flap="30">30°</button></div></div>
-<div class="line"><span>风况</span><select id="wind"><option value="0">静风</option><option value="5">微风 5 kt</option><option value="12">中风 12 kt</option><option value="20">强风 20 kt</option></select></div>
+<div class="line"><span>风速</span><select id="wind"><option value="0">静风</option><option value="5">5 kt</option><option value="12">12 kt</option><option value="20">20 kt</option></select></div>
+<div class="line"><span>风向（吹向）</span><select id="windDirection"><option value="0">北 000°</option><option value="45">东北 045°</option><option value="90">东 090°</option><option value="135">东南 135°</option><option value="180">南 180°</option><option value="225">西南 225°</option><option value="270">西 270°</option><option value="315">西北 315°</option></select></div>
+<div class="line"><span>阵风</span><select id="gust"><option value="0">无</option><option value="3">轻微 3 kt</option><option value="7">中等 7 kt</option><option value="12">明显 12 kt</option></select></div>
+<hr><h3>自动驾驶 <small>AUTOPILOT</small></h3>
+<div class="line"><span>目标高度</span><b id="targetAltitudeValue">1000 ft</b></div><input id="targetAltitude" type="range" min="0" max="5000" step="100" value="1000">
+<div class="line"><span>目标航向</span><b id="targetHeadingValue">000°</b></div><input id="targetHeading" type="range" min="0" max="359" step="1" value="0">
+<button id="autopilot" class="autopilot">接通自动驾驶</button>
 <div class="line"><span>摄像机</span><select id="camera"><option value="chase">追踪视角</option><option value="cockpit">驾驶舱视角</option><option value="tower">塔台视角</option></select></div>
 <hr><div class="actions"><button id="pause">暂停模拟</button><button id="reset" class="danger">重置飞行</button></div>
 </aside>
 <footer><div class="attitude"><small>姿态参考 ATTITUDE</small><div class="ball"><div class="horizon"></div><b>⌖</b></div></div><div class="hint" id="hint">按 I 启动发动机 · 松开刹车 · 推油门</div><div class="compass">HDG <b id="compass">000°</b></div></footer>
 <div id="modal" class="modal hidden"><section class="panel guide"><button id="close" class="close">×</button><small>FLIGHT QUICK GUIDE</small><h1>飞行操作指南</h1><div class="keys">
 <div><kbd>W / S</kbd> 抬头 / 低头</div><div><kbd>A / D</kbd> 左滚 / 右滚</div><div><kbd>Q / E</kbd> 左偏航 / 右偏航</div><div><kbd>I</kbd> 发动机启动 / 关闭</div><div><kbd>Shift / Ctrl</kbd> 增加 / 减少油门</div><div><kbd>G</kbd> 起落架收放</div><div><kbd>F</kbd> 襟翼循环</div><div><kbd>B</kbd> 刹车切换</div><div><kbd>P</kbd> 暂停 / 继续</div><div><kbd>R</kbd> 重置</div><div><kbd>H</kbd> 本指南</div>
-</div><p>起飞：启动发动机、释放刹车、逐渐增加油门。速度上升后轻柔拉起机头。离地后收起起落架。着陆：减小油门，放下起落架并逐级放襟翼，平稳接地后刹车。</p><p class="warning">这是用于学习与扩展的简化飞行模型，不是经认证的飞行训练设备；参数不代表真实机型性能，切勿用于真实飞行决策。</p></section></div>
+</div><p>起飞：启动发动机、释放刹车、逐渐增加油门。速度上升后轻柔拉起机头。离地后收起起落架。自动驾驶仅用于教学演示，可设定目标高度和航向；接通后会覆盖手动俯仰、滚转和偏航输入。着陆：减小油门，放下起落架并逐级放襟翼，平稳接地后刹车。</p><p class="warning">这是用于学习与扩展的简化飞行模型，不是经认证的飞行训练设备；参数不代表真实机型性能，切勿用于真实飞行决策。</p></section></div>
 <div id="toast" class="toast"></div>
 <script type="module" src="./main.js"></script>
 </body></html>
