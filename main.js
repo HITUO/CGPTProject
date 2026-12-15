@@ -5,6 +5,9 @@ import { buildCockpit } from './src/cockpit.js';
 import { integrateAttitude } from './src/rigid-body.js';
 const $=id=>document.getElementById(id), clamp=(x,a,b)=>Math.max(a,Math.min(b,x)), lerp=(a,b,t)=>a+(b-a)*t;
 const DEG=Math.PI/180,KNOT=.514444,FT=3.28084;
+let activeAircraft={...activeAircraft};
+const aircraftPresets={trainer:{label:'基础教练机',mass:1050,wing:16.2,thrust:2400,stall:25,bank:55},sport:{label:'轻型运动机',mass:760,wing:12.8,thrust:1850,stall:22,bank:60},utility:{label:'通用运输机',mass:1450,wing:19.5,thrust:3200,stall:27,bank:48}};
+function selectAircraft(id){const p=aircraftPresets[id]||aircraftPresets.trainer;activeAircraft={...activeAircraft,id:'skybound-'+id,name:p.label,massKg:p.mass,wingAreaM2:p.wing,maxThrustN:p.thrust,stallSpeedMS:p.stall,maxBankRad:p.bank*DEG};s.fuel=1;s.vel.set(0,0,0);s.pos.set(0,0,0);s.onGround=true;s.engine=false;s.throttle=0;sync();$('aircraftName').textContent=p.label;toast('已切换机型：'+p.label+' · 飞行状态已重置')}
 const scene=new THREE.Scene();scene.background=new THREE.Color(0x9bc8dd);scene.fog=new THREE.Fog(0x9bc8dd,1800,8500);
 const camera=new THREE.PerspectiveCamera(62,innerWidth/innerHeight,.1,12000);
 const renderer=new THREE.WebGLRenderer({canvas:$('view'),antialias:true});renderer.setPixelRatio(Math.min(devicePixelRatio,1.7));renderer.setSize(innerWidth,innerHeight);renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.toneMapping=THREE.ACESFilmicToneMapping;
@@ -182,6 +185,7 @@ $('camera').onchange=e=>{s.camera=e.target.value;toast('视角：'+cameraNames[s
 $('cycleCamera').onclick=cycleCamera;
 $('difficulty').onchange=e=>{s.assist=e.target.value;toast('操纵辅助：'+({easy:'辅助驾驶',normal:'标准',realistic:'真实操纵'}[s.assist]))};
 $("missionSelect").onchange=e=>setMission(e.target.value);
+$("aircraftSelect").onchange=e=>selectAircraft(e.target.value);
 $("weatherPreset").onchange=e=>{
  const presets={clear:{wind:0,gust:0,label:"晴朗",rain:false,clouds:false},breeze:{wind:8,gust:2,label:"微风",rain:false,clouds:true},gusty:{wind:15,gust:8,label:"阵风",rain:false,clouds:true},fog:{wind:3,gust:0,label:"低能见度",rain:false,clouds:true},storm:{wind:22,gust:12,label:"强风天气",rain:true,clouds:true},rain:{wind:12,gust:7,label:"降雨",rain:true,clouds:true},cloudy:{wind:5,gust:2,label:"多云",rain:false,clouds:true}};
  const w=presets[e.target.value];environment.weather=e.target.value;s.wind=w.wind;s.gust=w.gust;$("wind").value=String(w.wind<=0?0:w.wind<=5?5:w.wind<=12?12:20);$("gust").value=String(w.gust<=0?0:w.gust<=3?3:w.gust<=7?7:12);rain.visible=w.rain;cloudGroup.visible=w.clouds;applyDaylight(environment.autoTime);toast("天气："+w.label+" · 风 "+w.wind+" kt");
@@ -234,7 +238,7 @@ const manualR=(keys.has('q')?-1:0)+(keys.has('e')?1:0);
 let a=clamp(manualA+mouseFlight.x,-1,1),e=clamp(manualE-mouseFlight.y,-1,1),r=manualR;
 if(s.autopilot){
   const targetAlt=s.targetAltitude/FT,headingError=Math.atan2(Math.sin((s.targetHeading*DEG)-s.yaw),Math.cos((s.targetHeading*DEG)-s.yaw));
-  const targetBank=clamp(headingError*.85,-TRAINER_AIRCRAFT.maxBankRad,TRAINER_AIRCRAFT.maxBankRad);
+  const targetBank=clamp(headingError*.85,-activeAircraft.maxBankRad,activeAircraft.maxBankRad);
   a=clamp(targetBank*.1333+(targetBank-s.roll)*.5,-1,1);
   e=clamp((targetAlt-s.pos.y)*.00042-s.vel.y*.045,-.7,.7);
   r=clamp(-(s.aero.sideslip||0)*1.8,-.5,.5);
@@ -250,15 +254,15 @@ s.aileron=lerp(s.aileron,a,Math.min(1,dt*4));s.elevator=lerp(s.elevator,e,Math.m
 if(keys.has('shift'))s.throttle=clamp(s.throttle+dt*.22,0,1);if(keys.has('control'))s.throttle=clamp(s.throttle-dt*.22,0,1);
 s.rpm=lerp(s.rpm,s.engine?650+s.throttle*1900*s.mixture:0,dt*1.7);propeller.rotation.z+=dt*s.rpm*.35;
 const wind=windVector(s.wind,s.windDirection,s.gust,performance.now()/1000);
-const aero=calculateAerodynamics({velocity:[s.vel.x,s.vel.y,s.vel.z],wind,yaw:s.yaw,pitch:s.pitch,roll:s.roll,flaps:s.flaps,gear:s.gear,altitude:s.pos.y},TRAINER_AIRCRAFT);
+const aero=calculateAerodynamics({velocity:[s.vel.x,s.vel.y,s.vel.z],wind,yaw:s.yaw,pitch:s.pitch,roll:s.roll,flaps:s.flaps,gear:s.gear,altitude:s.pos.y},activeAircraft);
 s.aero=aero;s.airSpeed=aero.airspeed;s.stallWarning=aero.stallWarning;
-const thrustN=s.engine?s.throttle*s.mixture*s.prop*TRAINER_AIRCRAFT.maxThrustN*(s.rpm/2550):0;
+const thrustN=s.engine?s.throttle*s.mixture*s.prop*activeAircraft.maxThrustN*(s.rpm/2550):0;
 const forward=new THREE.Vector3(...aero.forward);
-const acceleration=forward.multiplyScalar(thrustN/TRAINER_AIRCRAFT.massKg)
+const acceleration=forward.multiplyScalar(thrustN/activeAircraft.massKg)
   .add(new THREE.Vector3(...aero.lift))
   .add(new THREE.Vector3(...aero.drag));
 acceleration.y-=9.80665;
-integrateAttitude(s,{aileron:s.aileron,elevator:clamp(s.elevator+s.trim*.35,-1,1),rudder:s.rudder},aero.airspeed,dt,TRAINER_AIRCRAFT);
+integrateAttitude(s,{aileron:s.aileron,elevator:clamp(s.elevator+s.trim*.35,-1,1),rudder:s.rudder},aero.airspeed,dt,activeAircraft);
 if(aero.stallRatio>.01&&s.pos.y>3){s.pitch-=aero.stallRatio*dt*.22;s.vel.y-=aero.stallRatio*dt*4}
 s.vel.addScaledVector(acceleration,dt);
 if(s.onGround){const rolling=s.brake?3.8:.08;s.vel.x*=Math.max(0,1-dt*rolling);s.vel.z*=Math.max(0,1-dt*rolling)}
