@@ -8,7 +8,7 @@
 </head>
 <body>
 <canvas id="view"></canvas>
-<header class="top"><div class="brand">✈ SKYBOUND <small>FLIGHT SIMULATOR</small></div><div><i class="live"></i><span id="flightState">地面待命</span><span class="clock" id="clock">SIM 00:00</span></div><button id="help">操作指南 H</button></header>
+<header class="top"><div class="brand">✈ SKYBOUND <small>FLIGHT SIMULATOR</small></div><div><i class="live"></i><span id="flightState">地面待命</span><span class="clock" id="clock">SIM 00:00</span></div><button id="cycleCamera">切换视角 V</button><button id="help">操作指南 H</button></header>
 <aside class="panel telemetry">
 <h3>飞行数据 <small>LIVE</small></h3><div class="big"><b id="speed">0</b><span>KT</span><em>空速</em></div>
 <div class="grid">
@@ -38,13 +38,14 @@
 <div class="line"><span>目标高度</span><b id="targetAltitudeValue">1000 ft</b></div><input id="targetAltitude" type="range" min="0" max="5000" step="100" value="1000">
 <div class="line"><span>目标航向</span><b id="targetHeadingValue">000°</b></div><input id="targetHeading" type="range" min="0" max="359" step="1" value="0">
 <button id="autopilot" class="autopilot">接通自动驾驶</button>
-<div class="line"><span>摄像机</span><select id="camera"><option value="chase">追踪视角</option><option value="cockpit">驾驶舱视角</option><option value="tower">塔台视角</option></select></div>
+<div class="line"><span>操纵辅助</span><select id="difficulty"><option value="easy">辅助驾驶（推荐）</option><option value="normal" selected>标准</option><option value="realistic">真实操纵</option></select></div>
+<div class="line"><span>摄像机</span><select id="camera"><option value="chase">追踪视角</option><option value="cockpit">驾驶舱视角</option><option value="tower">塔台视角</option><option value="orbit">自由环绕视角</option></select></div>
 <hr><div class="actions"><button id="pause">暂停模拟</button><button id="reset" class="danger">重置飞行</button></div>
 </aside>
 <footer><div class="attitude"><small>姿态参考 ATTITUDE</small><div class="ball"><div class="horizon"></div><b>⌖</b></div></div><div class="hint" id="hint">按 I 启动发动机 · 松开刹车 · 推油门</div><div class="compass">HDG <b id="compass">000°</b></div></footer>
 <div id="modal" class="modal hidden"><section class="panel guide"><button id="close" class="close">×</button><small>FLIGHT QUICK GUIDE</small><h1>飞行操作指南</h1><div class="keys">
-<div><kbd>W / S</kbd> 抬头 / 低头</div><div><kbd>A / D</kbd> 左滚 / 右滚</div><div><kbd>Q / E</kbd> 左偏航 / 右偏航</div><div><kbd>I</kbd> 发动机启动 / 关闭</div><div><kbd>Shift / Ctrl</kbd> 增加 / 减少油门</div><div><kbd>G</kbd> 起落架收放</div><div><kbd>F</kbd> 襟翼循环</div><div><kbd>B</kbd> 刹车切换</div><div><kbd>P</kbd> 暂停 / 继续</div><div><kbd>R</kbd> 重置</div><div><kbd>H</kbd> 本指南</div>
-</div><p>起飞：启动发动机、释放刹车、逐渐增加油门。速度上升后轻柔拉起机头。离地后收起起落架。自动驾驶仅用于教学演示，可设定目标高度和航向；接通后会覆盖手动俯仰、滚转和偏航输入。着陆：减小油门，放下起落架并逐级放襟翼，平稳接地后刹车。</p><p class="warning">这是用于学习与扩展的简化飞行模型，不是经认证的飞行训练设备；参数不代表真实机型性能，切勿用于真实飞行决策。</p></section></div>
+<div><kbd>W / S</kbd> 抬头 / 低头</div><div><kbd>A / D</kbd> 左滚 / 右滚</div><div><kbd>Q / E</kbd> 左偏航 / 右偏航</div><div><kbd>I</kbd> 发动机启动 / 关闭</div><div><kbd>Shift / Ctrl</kbd> 增加 / 减少油门</div><div><kbd>G</kbd> 起落架收放</div><div><kbd>F</kbd> 襟翼循环</div><div><kbd>B</kbd> 刹车切换</div><div><kbd>P</kbd> 暂停 / 继续</div><div><kbd>R</kbd> 重置</div><div><kbd>H</kbd> 本指南</div><div><kbd>V / 1–4</kbd> 切换视角</div><div><kbd>鼠标左键拖动</kbd> 俯仰 / 滚转操纵</div><div><kbd>鼠标右键拖动</kbd> 自由视角旋转</div><div><kbd>滚轮</kbd> 自由视角缩放</div>
+</div><p>起飞：启动发动机、释放刹车、逐渐增加油门。速度上升后轻柔拉起机头。离地后收起起落架。鼠标左键拖动画面可操纵飞机；A/D、W/S 也可控制。按 V 或 1–4 切换视角；自由环绕视角下右键拖动旋转镜头、滚轮缩放。推荐先选“辅助驾驶”，熟悉后切换标准或真实操纵。自动驾驶接通后覆盖手动操纵。着陆时减小油门、放下起落架并逐级放襟翼，平稳接地后刹车。</p><p class="warning">这是用于学习与扩展的简化飞行模型，不是经认证的飞行训练设备；参数不代表真实机型性能，切勿用于真实飞行决策。</p></section></div>
 <div id="toast" class="toast"></div>
 <script type="module" src="./main.js"></script>
 </body></html>
