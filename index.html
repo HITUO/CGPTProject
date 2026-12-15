@@ -2,7 +2,7 @@
 <html lang="zh-CN">
 <head>
 <meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="theme-color" content="#071522"><title>SKYBOUND · 3D 飞行模拟器</title>
+<meta name="theme-color" content="#071522"><title>SKYBOUND 4.0 · 3D 飞行模拟器</title>
 <link rel="stylesheet" href="./style.css">
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js"}}</script>
 </head>
@@ -38,7 +38,7 @@
 <div class="line"><span>目标高度</span><b id="targetAltitudeValue">1000 ft</b></div><input id="targetAltitude" type="range" min="0" max="5000" step="100" value="1000">
 <div class="line"><span>目标航向</span><b id="targetHeadingValue">000°</b></div><input id="targetHeading" type="range" min="0" max="359" step="1" value="0">
 <button id="autopilot" class="autopilot">接通自动驾驶</button>
-<div class="line"><span>操纵辅助</span><select id="difficulty"><option value="easy">辅助驾驶（推荐）</option><option value="normal" selected>标准</option><option value="realistic">真实操纵</option></select></div>
+<div class="line"><span>操纵辅助</span><select id="difficulty"><option value="easy" selected>辅助驾驶（推荐）</option><option value="normal">标准</option><option value="realistic">真实操纵</option></select></div>
 <div class="line"><span>摄像机</span><select id="camera"><option value="chase">追踪视角</option><option value="cockpit">驾驶舱视角</option><option value="tower">塔台视角</option><option value="orbit">自由环绕视角</option></select></div>
 <hr><div class="actions"><button id="pause">暂停模拟</button><button id="reset" class="danger">重置飞行</button></div>
 </aside>
