@@ -15,3 +15,16 @@
 #cycleCamera{border-color:#77e4e866;color:var(--cyan)}
 .panel select{max-width:160px}
 @media(max-width:760px){.top{gap:5px}.top button{padding:6px;font-size:9px}.telemetry{max-height:48vh;overflow:auto}}
+
+
+/* SKYBOUND 5.0: mission center and weather presets */
+.mission-card{border:1px solid #77e4e84a;background:#0d2b3bc9;border-radius:6px;padding:9px;margin:0 0 13px}
+.mission-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;font:10px 'DM Mono';color:var(--cyan)}
+.mission-head span{font-size:16px;font-weight:700;color:#eafcff}
+.mission-card label{display:block;font:8px 'DM Mono';color:#9bb3c2;margin-bottom:4px}
+.mission-card select{width:100%;max-width:none!important}
+.mission-card p{font-size:10px;line-height:1.45;color:#d8eaf1;margin:8px 0 4px}
+.mission-card small{display:block;font-size:8px;line-height:1.5;color:#91a9b9;min-height:22px}
+.mission-card button{width:100%;margin-top:8px;border-color:#77e4e866;color:var(--cyan)}
+#tutorialText{color:#b9d8df}
+@media(max-width:760px){.mission-card{padding:7px;margin-bottom:9px}.mission-card p{font-size:9px}}
