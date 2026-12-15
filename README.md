@@ -1,4 +1,4 @@
-# SKYBOUND — 3D 飞行模拟器
+# SKYBOUND 4.0 — 3D 飞行模拟器
 
 一个可在浏览器中运行的 3D 固定翼飞机驾驶项目。使用 HTML、CSS、原生 JavaScript ES Modules 和 Three.js。无需 npm、打包器或后端，适合 VS Code 的 **Live Server / Go Live**。
 
@@ -17,6 +17,7 @@ CGPTProject/
 │   ├── rigid-body.js      带惯性的姿态动态响应
 │   └── cockpit.js         三维驾驶舱与动态仪表
 ├── RELEASE_NOTES_v3.0.0.md
+├── RELEASE_NOTES_v4.0.0.md
 └── README.md   本说明
 ```
 
