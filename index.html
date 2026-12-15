@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#071522"><title>SKYBOUND · 3D 飞行模拟器</title>
+<link rel="stylesheet" href="./style.css">
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js"}}</script>
+</head>
+<body>
+<canvas id="view"></canvas>
+<header class="top"><div class="brand">✈ SKYBOUND <small>FLIGHT SIMULATOR</small></div><div><i class="live"></i><span id="flightState">地面待命</span><span class="clock" id="clock">SIM 00:00</span></div><button id="help">操作指南 H</button></header>
+<aside class="panel telemetry">
+<h3>飞行数据 <small>LIVE</small></h3><div class="big"><b id="speed">0</b><span>KT</span><em>空速</em></div>
+<div class="grid">
+<div><label>高度 ALT</label><b id="alt">0 ft</b></div><div><label>垂直速度 VSI</label><b id="vsi">0 fpm</b></div>
+<div><label>航向 HDG</label><b id="hdg">000°</b></div><div><label>地速 GS</label><b id="gs">0 kt</b></div>
+<div><label>俯仰 PITCH</label><b id="pitch">0.0°</b></div><div><label>坡度 BANK</label><b id="bank">0.0°</b></div>
+</div><hr><h3>发动机</h3>
+<div class="line"><span>状态</span><b id="engineState">关闭</b></div><div class="line"><span>RPM</span><b id="rpm">0</b></div><div class="line"><span>燃油</span><b id="fuel">100%</b></div><div class="line"><span>温度</span><b id="temp">20°C</b></div>
+<hr><h3>飞行构型</h3><div class="line"><span>襟翼</span><b id="flapState">0°</b></div><div class="line"><span>起落架</span><b id="gearState">放下</b></div>
+</aside>
+<aside class="panel controls">
+<h3>飞行控制 <small>MANUAL</small></h3>
+<div class="slider"><label>油门 THROTTLE <output id="throttleVal">0%</output></label><input id="throttle" type="range" min="0" max="100" value="0"></div>
+<div class="slider"><label>混合比 MIXTURE <output id="mixtureVal">100%</output></label><input id="mixture" type="range" min="0" max="100" value="100"></div>
+<div class="slider"><label>螺旋桨桨距 PROP <output id="propVal">100%</output></label><input id="prop" type="range" min="0" max="100" value="100"></div>
+<div class="slider"><label>升降舵配平 TRIM <output id="trimVal">0%</output></label><input id="trim" type="range" min="-50" max="50" value="0"></div>
+<hr><div class="line"><span>发动机</span><button id="engine">启动</button></div>
+<div class="line"><span>起落架</span><button id="gear" class="active">放下</button></div>
+<div class="line"><span>刹车</span><button id="brake" class="active">施加</button></div>
+<div class="line"><span>着陆灯</span><button id="lamp">关闭</button></div>
+<div class="line"><span>襟翼</span><div class="group"><button data-flap="0" class="active">0°</button><button data-flap="10">10°</button><button data-flap="20">20°</button><button data-flap="30">30°</button></div></div>
+<div class="line"><span>风况</span><select id="wind"><option value="0">静风</option><option value="5">微风 5 kt</option><option value="12">中风 12 kt</option><option value="20">强风 20 kt</option></select></div>
+<div class="line"><span>摄像机</span><select id="camera"><option value="chase">追踪视角</option><option value="cockpit">驾驶舱视角</option><option value="tower">塔台视角</option></select></div>
+<hr><div class="actions"><button id="pause">暂停模拟</button><button id="reset" class="danger">重置飞行</button></div>
+</aside>
+<footer><div class="attitude"><small>姿态参考 ATTITUDE</small><div class="ball"><div class="horizon"></div><b>⌖</b></div></div><div class="hint" id="hint">按 E 启动发动机 · 松开刹车 · 推油门</div><div class="compass">HDG <b id="compass">000°</b></div></footer>
+<div id="modal" class="modal hidden"><section class="panel guide"><button id="close" class="close">×</button><small>FLIGHT QUICK GUIDE</small><h1>飞行操作指南</h1><div class="keys">
+<div><kbd>W / S</kbd> 抬头 / 低头</div><div><kbd>A / D</kbd> 左滚 / 右滚</div><div><kbd>Q / E</kbd> 左偏航 / 右偏航</div><div><kbd>Shift / Ctrl</kbd> 增加 / 减少油门</div><div><kbd>G</kbd> 起落架收放</div><div><kbd>F</kbd> 襟翼循环</div><div><kbd>B</kbd> 刹车切换</div><div><kbd>P</kbd> 暂停 / 继续</div><div><kbd>R</kbd> 重置</div><div><kbd>H</kbd> 本指南</div>
+</div><p>起飞：启动发动机、释放刹车、逐渐增加油门。速度上升后轻柔拉起机头。离地后收起起落架。着陆：减小油门，放下起落架并逐级放襟翼，平稳接地后刹车。</p><p class="warning">这是用于学习与扩展的简化飞行模型，不是经认证的飞行训练设备；参数不代表真实机型性能，切勿用于真实飞行决策。</p></section></div>
+<div id="toast" class="toast"></div>
+<script type="module" src="./main.js"></script>
+</body></html>
