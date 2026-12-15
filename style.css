@@ -28,3 +28,15 @@
 .mission-card button{width:100%;margin-top:8px;border-color:#77e4e866;color:var(--cyan)}
 #tutorialText{color:#b9d8df}
 @media(max-width:760px){.mission-card{padding:7px;margin-bottom:9px}.mission-card p{font-size:9px}}
+
+
+/* SKYBOUND 6.0: airport atmosphere, local navigation map and route editor */
+.nav-panel{right:286px;top:auto;bottom:88px;width:214px;padding:10px}
+.nav-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:7px;font-size:10px;color:#dff4ff}
+.nav-head small{font:8px 'DM Mono';color:var(--cyan)}
+#navMap{display:block;width:100%;height:auto;aspect-ratio:1;border:1px solid #5d8292;border-radius:4px}
+.nav-legend{display:flex;justify-content:space-between;margin-top:6px;color:#9bb4c3;font:8px 'DM Mono'}
+#waypointX,#waypointZ{width:112px;max-width:48%;background:#102b3a;border:1px solid var(--line);color:#e5f3fb;border-radius:4px;padding:5px;font:10px 'DM Mono'}
+.controls #addWaypoint,.controls #clearWaypoints{padding:6px 7px;font-size:9px}
+.controls #addWaypoint{border-color:#77e4e866;color:var(--cyan)}
+@media(max-width:760px){.nav-panel{right:auto;left:7px;bottom:86px;width:150px;padding:7px}.nav-head{font-size:9px}.nav-legend{font-size:7px}.controls #waypointX,.controls #waypointZ{width:92px}}
