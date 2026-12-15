@@ -54,3 +54,9 @@
 
 /* SKYBOUND 7.0 aircraft preset selector */
 #aircraftSelect{max-width:145px;background:#102b3a;border:1px solid var(--line);color:#e5f3fb;border-radius:4px;padding:5px;font-size:9px}
+
+/* SKYBOUND 8.0: distinct playable flight modes */
+.mode-block{border:1px solid #77e4e866;border-radius:6px;padding:8px;margin:0 0 9px;background:#0b2636}
+.mode-block label{display:block;color:#8faebe;font:8px 'DM Mono';letter-spacing:1px;margin-bottom:5px}
+.mode-block select{width:100%;max-width:none!important;background:#102b3a;color:#e5f3fb;border:1px solid #527789;border-radius:4px;padding:7px;font-size:10px}
+.mode-status{font-size:9px;line-height:1.5;color:#77e4d8;margin-top:6px;min-height:26px}
