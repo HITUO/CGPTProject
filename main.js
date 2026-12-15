@@ -61,7 +61,7 @@ let a=manualA,e=manualE,r=manualR;
 if(s.autopilot){
   const targetAlt=s.targetAltitude/FT,headingError=Math.atan2(Math.sin((s.targetHeading*DEG)-s.yaw),Math.cos((s.targetHeading*DEG)-s.yaw));
   const targetBank=clamp(headingError*.85,-TRAINER_AIRCRAFT.maxBankRad,TRAINER_AIRCRAFT.maxBankRad);
-  a=clamp((targetBank-s.roll)*1.8,-1,1);
+  a=clamp(targetBank*.1333+(targetBank-s.roll)*.5,-1,1);
   e=clamp((targetAlt-s.pos.y)*.00042-s.vel.y*.045,-.7,.7);
   r=clamp(-(s.aero.sideslip||0)*1.8,-.5,.5);
 }
