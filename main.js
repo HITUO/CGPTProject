@@ -24,13 +24,13 @@ const hangarMat=material(0x89969a),hangarRoof=material(0x344b59),hangarDoor=mate
 function buildHangar(x,z,w=92,h=34,d=78){const g=new THREE.Group();const body=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),hangarMat);body.position.y=h/2-1;g.add(body);const roof=new THREE.Mesh(new THREE.ConeGeometry(w*.72,13,4),hangarRoof);roof.rotation.y=Math.PI/4;roof.scale.set(1,.7,d/w);roof.position.y=h+5;g.add(roof);const door=new THREE.Mesh(new THREE.BoxGeometry(w*.62,h*.72,.8),hangarDoor);door.position.set(0,h*.36,d/2+.45);g.add(door);g.position.set(x,0,z);g.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true}});scene.add(g)}
 buildHangar(205,-170);buildHangar(205,0);buildHangar(205,170);
 const tower=new THREE.Group();const towerBase=new THREE.Mesh(new THREE.BoxGeometry(24,48,24),material(0x78858a));towerBase.position.y=24;tower.add(towerBase);const towerCabin=new THREE.Mesh(new THREE.BoxGeometry(36,15,36),material(0x244a5a,.3,.2));towerCabin.position.y=55;tower.add(towerCabin);const towerRoof=new THREE.Mesh(new THREE.BoxGeometry(40,3,40),material(0x25323a));towerRoof.position.y=64;tower.add(towerRoof);tower.position.set(-135,0,65);tower.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true}});scene.add(tower);
-const edgeLightMat=new THREE.MeshBasicMaterial({color:0x9feaff}),thresholdMat=new THREE.MeshBasicMaterial({color:0xfff2bf});
-for(let z=-700;z<=700;z+=70){for(let x of [-23,23]){const l=new THREE.Mesh(new THREE.SphereGeometry(1.25,8,6),edgeLightMat);l.position.set(x,-.6,z);scene.add(l)}}
-for(let z of [-690,690])for(let x=-16;x<=16;x+=8){const l=new THREE.Mesh(new THREE.SphereGeometry(1.6,8,6),thresholdMat);l.position.set(x,-.55,z);scene.add(l)}
+const edgeLightMat=new THREE.MeshBasicMaterial({color:0x9feaff}),thresholdMat=new THREE.MeshBasicMaterial({color:0xfff2bf}),airportLights=new THREE.Group();
+for(let z=-700;z<=700;z+=70){for(let x of [-23,23]){const l=new THREE.Mesh(new THREE.SphereGeometry(1.25,8,6),edgeLightMat);l.position.set(x,-.6,z);airportLights.add(l)}}
+for(let z of [-690,690])for(let x=-16;x<=16;x+=8){const l=new THREE.Mesh(new THREE.SphereGeometry(1.6,8,6),thresholdMat);l.position.set(x,-.55,z);airportLights.add(l)}scene.add(airportLights);
 const treeGeo=new THREE.ConeGeometry(5,18,6),treeMat=material(0x345c3d),trunkGeo=new THREE.CylinderGeometry(1,1.3,5,6),trunkMat=material(0x65503a);
 for(let i=0;i<190;i++){let x=(Math.random()-.5)*3800,z=(Math.random()-.5)*3800;if(Math.abs(x)<100&&Math.abs(z)<900)continue;let t=new THREE.Mesh(treeGeo,treeMat);t.position.set(x,7,z);t.castShadow=true;scene.add(t);let tr=new THREE.Mesh(trunkGeo,trunkMat);tr.position.set(x,-.5,z);scene.add(tr)}
 // Procedural cloud layer and local rain particles; lightweight geometry for browser performance.
-const cloudGroup=new THREE.Group();scene.add(cloudGroup);
+const cloudGroup=new THREE.Group();cloudGroup.visible=false;scene.add(cloudGroup);
 const cloudMat=new THREE.MeshStandardMaterial({color:0xf1f5f7,roughness:1,transparent:true,opacity:.82,depthWrite:false});
 for(let i=0;i<22;i++){const cloud=new THREE.Group(),cx=(Math.random()-.5)*3200,cz=(Math.random()-.5)*3200,cy=560+Math.random()*260;for(let j=0;j<5;j++){const puff=new THREE.Mesh(new THREE.SphereGeometry(48+Math.random()*34,8,6),cloudMat);puff.scale.y=.38;puff.position.set((j-2)*42,Math.random()*18,Math.sin(j*1.7)*30);cloud.add(puff)}cloud.position.set(cx,cy,cz);cloudGroup.add(cloud)}
 const rainCount=420,rainPositions=new Float32Array(rainCount*3),rainGeo=new THREE.BufferGeometry();
@@ -44,7 +44,7 @@ function applyDaylight(t=0){
  let mode=environment.day==='auto'?(phase<.22?'night':phase<.42?'dawn':phase<.76?'day':phase<.9?'dusk':'night'):environment.day;
  const p=presets[mode]||presets.day;sun.color.setHex(p.sun);sun.position.set(p.x,p.y,p.z);sun.intensity=p.key;scene.children.find(o=>o.isHemisphereLight).intensity=p.hemi;scene.background.setHex(p.sky);
  if(scene.fog){scene.fog.color.setHex(p.sky);scene.fog.near=environment.weather==='fog'?250:environment.weather==='rain'?500:environment.weather==='storm'?350:1800;scene.fog.far=environment.weather==='fog'?1500:environment.weather==='rain'?3400:environment.weather==='storm'?2300:8500}
- lamp.intensity=s.light?(mode==='night'?7:4):0;
+ airportLights.visible=mode==='night'||mode==='dawn'||mode==='dusk';lamp.intensity=s.light?(mode==='night'?7:4):0;
 }
 const plane=new THREE.Group();scene.add(plane);
 const cockpit=buildCockpit(THREE,plane);
@@ -83,7 +83,7 @@ function handleLanding(impactVy){
  let score=1000-(inside?0:450)-(aligned?0:220)-(speedOK?0:Math.min(220,Math.abs(speed-65)*5))-(sinkOK?0:Math.min(220,(sink-850)*.35));
  score=Math.max(0,Math.round(score));missionState.score=Math.max(missionState.score,score);
  missionState.lastLanding=inside&&aligned&&speedOK&&sinkOK?"着陆优秀 · "+score+" 分":"着陆评分 "+score+" 分 · "+(!inside?"偏离跑道":!aligned?"方向未对正":!speedOK?"速度不理想":"接地过重");
- if(missionState.airborne&&inside&&aligned&&speedOK&&sinkOK&&(missionState.id==="landing"||(missionState.id==="circuit"&&missionState.index>=currentMission().checkpoints.length)))missionState.completed=true;
+ if(missionState.airborne&&inside&&aligned&&speedOK&&sinkOK&&(missionState.id==="landing"||((missionState.id==="circuit"||missionState.id==="custom")&&missionState.index>=currentMission().checkpoints.length)))missionState.completed=true;
  refreshMissionUI();toast(missionState.lastLanding);
 }
 function updateMission(){
