@@ -31,10 +31,10 @@ const propeller=new THREE.Group();plane.add(propeller);propeller.position.z=6.7;
 const wheels=[];for(let x of [-2.3,2.3]){part(new THREE.CylinderGeometry(.08,.1,1.3,8),metal,plane,x,-.8,1.1);let w=part(new THREE.CylinderGeometry(.48,.48,.22,16),rubber,plane,x,-1.35,1.1);w.rotation.z=Math.PI/2;wheels.push(w)}
 const tailWheel=part(new THREE.CylinderGeometry(.22,.22,.13,12),rubber,plane,0,-.75,-5.7);tailWheel.rotation.z=Math.PI/2;
 const lamp=new THREE.SpotLight(0xffedc8,0,260,Math.PI/7,.5,1);plane.add(lamp);lamp.position.set(0,-.1,5.8);lamp.target.position.set(0,-2,80);plane.add(lamp.target);
-const s={pos:new THREE.Vector3(),vel:new THREE.Vector3(),yaw:0,pitch:0,roll:0,p:0,q:0,r:0,throttle:0,mixture:1,prop:1,trim:0,aileron:0,elevator:0,rudder:0,flaps:0,gear:true,brake:true,engine:false,paused:false,light:false,fuel:1,temp:20,rpm:0,wind:0,windDirection:0,gust:0,autopilot:false,targetHeading:0,targetAltitude:1000,aero:{airspeed:0,aoa:0,sideslip:0,loadFactor:1,stallWarning:false},camera:'chase',assist:'normal',onGround:true,vs:0};
+const s={pos:new THREE.Vector3(),vel:new THREE.Vector3(),yaw:0,pitch:0,roll:0,p:0,q:0,r:0,throttle:0,mixture:1,prop:1,trim:0,aileron:0,elevator:0,rudder:0,flaps:0,gear:true,brake:true,engine:false,paused:false,light:false,fuel:1,temp:20,rpm:0,wind:0,windDirection:0,gust:0,autopilot:false,targetHeading:0,targetAltitude:1000,aero:{airspeed:0,aoa:0,sideslip:0,loadFactor:1,stallWarning:false},camera:'chase',assist:'easy',onGround:true,vs:0};
 const keys=new Set();let last=performance.now(),toastTimer;
 const mouseFlight={x:0,y:0,active:false,startX:0,startY:0};
-const orbit={yaw:0,pitch:.22,distance:34,dragging:false,lastX:0,lastY:0};
+const orbit={yaw:Math.PI,pitch:.22,distance:34,dragging:false,lastX:0,lastY:0};
 const cameraModes=['chase','cockpit','tower','orbit'];
 const cameraNames={chase:'追踪视角',cockpit:'驾驶舱视角',tower:'塔台视角',orbit:'自由环绕视角'};
 function setCamera(mode){s.camera=mode;$('camera').value=mode;toast('视角：'+cameraNames[mode])}
@@ -100,7 +100,7 @@ if(s.autopilot){
   r=clamp(-(s.aero.sideslip||0)*1.8,-.5,.5);
 }
 if(!s.autopilot){
- const level=s.assist==='easy'?1:(s.assist==='normal'?.38:0);
+ const level=s.assist==='easy' ? 1 : (s.assist==='normal' ? .38 : 0);
  a=clamp(a-s.roll*level*.9,-1,1);
  e=clamp(e-s.pitch*level*.42,-1,1);
  if(s.assist!=='realistic')r=clamp(r-s.aero.sideslip*(s.assist==='easy'?2.4:1.4),-1,1);
