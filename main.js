@@ -67,7 +67,9 @@ const missions={
  free:{name:"自由飞行",checkpoints:[],description:"自由探索，不设任务限制。"},
  custom:{name:"自定义航线",checkpoints:[],description:"在任务编辑器中添加航点。"},
  circuit:{name:"航线巡检",checkpoints:[{x:0,z:480,label:"北侧航点"},{x:420,z:480,label:"东侧航点"},{x:420,z:-360,label:"南侧航点"},{x:0,z:-520,label:"返场航点"}],description:"依次穿越 4 个航点，再返回跑道完成着陆。"},
- landing:{name:"起降挑战",checkpoints:[],description:"完成一次起飞，并在跑道范围内平稳着陆。"}
+ landing:{name:"起降挑战",checkpoints:[],description:"完成一次起飞，并在跑道范围内平稳着陆。"},
+ waypointRace:{name:"航点竞速",checkpoints:[{x:0,z:520,label:"起始门"},{x:480,z:420,label:"东侧门"},{x:520,z:-360,label:"东北门"},{x:-420,z:-430,label:"西侧门"},{x:0,z:-560,label:"返场门"}],description:"5 分钟内依次穿越 5 个航点，再返场着陆。"},
+ lowLevel:{name:"低空巡航",checkpoints:[{x:0,z:420,label:"低空门 1"},{x:320,z:260,label:"低空门 2"},{x:300,z:-220,label:"低空门 3"},{x:-220,z:-420,label:"低空门 4"}],minAltitude:35,maxAltitude:145,description:"保持低空高度，依次穿越 4 个航点并返场着陆。"}
 };
 const missionState={id:"circuit",index:0,airborne:false,completed:false,score:0,lastLanding:"尚未着陆"};
 
@@ -79,7 +81,9 @@ const flightModes={
  instrument:{name:"仪表飞行",mission:"circuit",assist:"realistic",weather:"fog",day:"night",time:360,description:"夜间低能见度条件下依靠仪表和导航完成航线。"},
  engineOut:{name:"发动机失效迫降",mission:"landing",assist:"normal",engineOut:true,description:"发动机推力失效，管理能量并尝试迫降。"},
  aerobatics:{name:"特技挑战",mission:"free",assist:"realistic",time:180,bankGoal:3,description:"在 3 分钟内完成 3 次持续大坡度转弯。"},
- precision:{name:"精准着陆",mission:"landing",assist:"normal",wind:0,direction:0,gust:0,description:"静风条件下争取高分、平稳且对正跑道的着陆。"}
+ precision:{name:"精准着陆",mission:"landing",assist:"normal",wind:0,direction:0,gust:0,description:"静风条件下争取高分、平稳且对正跑道的着陆。"},
+ waypointRace:{name:"航点竞速",mission:"waypointRace",assist:"normal",time:300,description:"5 分钟内穿越 5 个航点并安全返场。"},
+ lowLevel:{name:"低空巡航",mission:"lowLevel",assist:"easy",time:240,description:"保持 35–145 米高度，穿越 4 个低空航点并返场。"}
 };
 const modeState={id:"free",elapsed:0,remaining:0,active:true,finished:false,engineOut:false,bankHold:0,bankCount:0,bankArmed:true};
 function setFlightMode(id){
@@ -112,7 +116,8 @@ function tickFlightMode(dt){
  }
  if(p.time){
   modeState.remaining=Math.max(0,p.time-modeState.elapsed);
-  $("modeStatus").textContent="剩余 "+modeState.remaining.toFixed(1)+" 秒 · "+(p.bankGoal?("已完成 "+modeState.bankCount+"/"+p.bankGoal+" 次"):p.description);
+  const progress=missionState.id==="waypointRace"||missionState.id==="lowLevel"?" · 航点 "+missionState.index+"/"+currentMission().checkpoints.length:"";
+  $("modeStatus").textContent="剩余 "+modeState.remaining.toFixed(1)+" 秒 · "+(p.bankGoal?("已完成 "+modeState.bankCount+"/"+p.bankGoal+" 次"):p.description)+progress;
   if(modeState.remaining<=0&&!modeState.finished){modeState.active=false;modeState.finished=true;$("modeStatus").textContent="时间到 · 挑战失败";toast("时间到，本次挑战未完成")}
  }
  if(missionState.completed&&!modeState.finished){modeState.finished=true;modeState.active=false;$("modeStatus").textContent="任务完成 · 得分 "+missionState.score;toast(p.name+"：挑战完成！")}
@@ -202,7 +207,9 @@ function updateMission(){
  const m=currentMission();
  if(m.checkpoints.length&&!missionState.completed&&missionState.index<m.checkpoints.length){
   const p=m.checkpoints[missionState.index],d=Math.hypot(s.pos.x-p.x,s.pos.z-p.z);
-  if(d<65&&s.pos.y>35&&s.pos.y<450){missionState.index++;missionState.score+=150;toast("航点通过："+p.label);refreshMissionUI()}
+  const minAlt=m.minAltitude??35,maxAlt=m.maxAltitude??450;
+  if(d<65&&s.pos.y>minAlt&&s.pos.y<maxAlt){missionState.index++;missionState.score+=150;toast("航点通过："+p.label);refreshMissionUI()}
+  else if(d<65&&(s.pos.y<=minAlt||s.pos.y>=maxAlt)&&modeState.id==="lowLevel"){toast("高度不符合要求：保持 35–145 米")}
  }
  if(missionState.completed)waypointMeshes.forEach(x=>x.visible=false);
 }
