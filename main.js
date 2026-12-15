@@ -16,8 +16,36 @@ terrainGeo.computeVertexNormals();const terrain=new THREE.Mesh(terrainGeo,materi
 const runway=new THREE.Group(),asphalt=new THREE.Mesh(new THREE.BoxGeometry(42,.5,1500),material(0x343a40));asphalt.position.y=-1.7;runway.add(asphalt);
 for(let z=-690;z<700;z+=65){let stripe=new THREE.Mesh(new THREE.BoxGeometry(1.2,.08,28),material(0xf4f2e9));stripe.position.set(0,-1.38,z);runway.add(stripe)}
 for(let x of [-17,17]){let edge=new THREE.Mesh(new THREE.BoxGeometry(.8,.08,1450),material(0xf4f2e9));edge.position.set(x,-1.38,0);runway.add(edge)}scene.add(runway);
+// SKYBOUND 6.0 airport environment: taxiway, apron, hangars and tower.
+const taxiway=new THREE.Mesh(new THREE.BoxGeometry(28,.35,680),material(0x41484b));taxiway.position.set(72,-1.72,0);scene.add(taxiway);
+const apron=new THREE.Mesh(new THREE.BoxGeometry(190,.35,250),material(0x555b5d));apron.position.set(145,-1.72,0);scene.add(apron);
+for(let z=-310;z<=310;z+=35){const mark=new THREE.Mesh(new THREE.BoxGeometry(.7,.06,13),material(0xe8e5d8));mark.position.set(72,-1.48,z);scene.add(mark)}
+const hangarMat=material(0x89969a),hangarRoof=material(0x344b59),hangarDoor=material(0x243640);
+function buildHangar(x,z,w=92,h=34,d=78){const g=new THREE.Group();const body=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),hangarMat);body.position.y=h/2-1;g.add(body);const roof=new THREE.Mesh(new THREE.ConeGeometry(w*.72,13,4),hangarRoof);roof.rotation.y=Math.PI/4;roof.scale.set(1,.7,d/w);roof.position.y=h+5;g.add(roof);const door=new THREE.Mesh(new THREE.BoxGeometry(w*.62,h*.72,.8),hangarDoor);door.position.set(0,h*.36,d/2+.45);g.add(door);g.position.set(x,0,z);g.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true}});scene.add(g)}
+buildHangar(205,-170);buildHangar(205,0);buildHangar(205,170);
+const tower=new THREE.Group();const towerBase=new THREE.Mesh(new THREE.BoxGeometry(24,48,24),material(0x78858a));towerBase.position.y=24;tower.add(towerBase);const towerCabin=new THREE.Mesh(new THREE.BoxGeometry(36,15,36),material(0x244a5a,.3,.2));towerCabin.position.y=55;tower.add(towerCabin);const towerRoof=new THREE.Mesh(new THREE.BoxGeometry(40,3,40),material(0x25323a));towerRoof.position.y=64;tower.add(towerRoof);tower.position.set(-135,0,65);tower.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true}});scene.add(tower);
+const edgeLightMat=new THREE.MeshBasicMaterial({color:0x9feaff}),thresholdMat=new THREE.MeshBasicMaterial({color:0xfff2bf});
+for(let z=-700;z<=700;z+=70){for(let x of [-23,23]){const l=new THREE.Mesh(new THREE.SphereGeometry(1.25,8,6),edgeLightMat);l.position.set(x,-.6,z);scene.add(l)}}
+for(let z of [-690,690])for(let x=-16;x<=16;x+=8){const l=new THREE.Mesh(new THREE.SphereGeometry(1.6,8,6),thresholdMat);l.position.set(x,-.55,z);scene.add(l)}
 const treeGeo=new THREE.ConeGeometry(5,18,6),treeMat=material(0x345c3d),trunkGeo=new THREE.CylinderGeometry(1,1.3,5,6),trunkMat=material(0x65503a);
 for(let i=0;i<190;i++){let x=(Math.random()-.5)*3800,z=(Math.random()-.5)*3800;if(Math.abs(x)<100&&Math.abs(z)<900)continue;let t=new THREE.Mesh(treeGeo,treeMat);t.position.set(x,7,z);t.castShadow=true;scene.add(t);let tr=new THREE.Mesh(trunkGeo,trunkMat);tr.position.set(x,-.5,z);scene.add(tr)}
+// Procedural cloud layer and local rain particles; lightweight geometry for browser performance.
+const cloudGroup=new THREE.Group();scene.add(cloudGroup);
+const cloudMat=new THREE.MeshStandardMaterial({color:0xf1f5f7,roughness:1,transparent:true,opacity:.82,depthWrite:false});
+for(let i=0;i<22;i++){const cloud=new THREE.Group(),cx=(Math.random()-.5)*3200,cz=(Math.random()-.5)*3200,cy=560+Math.random()*260;for(let j=0;j<5;j++){const puff=new THREE.Mesh(new THREE.SphereGeometry(48+Math.random()*34,8,6),cloudMat);puff.scale.y=.38;puff.position.set((j-2)*42,Math.random()*18,Math.sin(j*1.7)*30);cloud.add(puff)}cloud.position.set(cx,cy,cz);cloudGroup.add(cloud)}
+const rainCount=420,rainPositions=new Float32Array(rainCount*3),rainGeo=new THREE.BufferGeometry();
+for(let i=0;i<rainCount;i++){rainPositions[i*3]=(Math.random()-.5)*360;rainPositions[i*3+1]=Math.random()*260;rainPositions[i*3+2]=(Math.random()-.5)*360}
+rainGeo.setAttribute('position',new THREE.BufferAttribute(rainPositions,3));
+const rain=new THREE.Points(rainGeo,new THREE.PointsMaterial({color:0xb9d9eb,size:1.7,transparent:true,opacity:.55}));rain.visible=false;scene.add(rain);
+const environment={day:'day',weather:'clear',autoTime:0};
+function applyDaylight(t=0){
+ const presets={dawn:{sun:0xffb47d,sky:0x9a9db4,hemi:1.05,key:1.35,x:-600,y:240,z:-500},day:{sun:0xffefcf,sky:0x9bc8dd,hemi:2,key:2.4,x:-500,y:900,z:-300},dusk:{sun:0xff895d,sky:0x665b75,hemi:.7,key:1.1,x:650,y:180,z:500},night:{sun:0x9ab5e8,sky:0x081321,hemi:.22,key:.18,x:-350,y:120,z:-250}};
+ const phase=environment.day==='auto'?((Math.sin(t*.035)+1)*.5):null;
+ let mode=environment.day==='auto'?(phase<.22?'night':phase<.42?'dawn':phase<.76?'day':phase<.9?'dusk':'night'):environment.day;
+ const p=presets[mode]||presets.day;sun.color.setHex(p.sun);sun.position.set(p.x,p.y,p.z);sun.intensity=p.key;scene.children.find(o=>o.isHemisphereLight).intensity=p.hemi;scene.background.setHex(p.sky);
+ if(scene.fog){scene.fog.color.setHex(p.sky);scene.fog.near=environment.weather==='fog'?250:environment.weather==='rain'?500:environment.weather==='storm'?350:1800;scene.fog.far=environment.weather==='fog'?1500:environment.weather==='rain'?3400:environment.weather==='storm'?2300:8500}
+ lamp.intensity=s.light?(mode==='night'?7:4):0;
+}
 const plane=new THREE.Group();scene.add(plane);
 const cockpit=buildCockpit(THREE,plane);
 const white=material(0xe7e9e5,.35),blue=material(0x1e536f,.35),glass=new THREE.MeshStandardMaterial({color:0x244c60,metalness:.4,roughness:.2,transparent:true,opacity:.8}),dark=material(0x202a31),rubber=material(0x15191c),metal=material(0x9aa5a8,.3,.7);
@@ -34,16 +62,17 @@ const lamp=new THREE.SpotLight(0xffedc8,0,260,Math.PI/7,.5,1);plane.add(lamp);la
 const s={pos:new THREE.Vector3(),vel:new THREE.Vector3(),yaw:0,pitch:0,roll:0,p:0,q:0,r:0,throttle:0,mixture:1,prop:1,trim:0,aileron:0,elevator:0,rudder:0,flaps:0,gear:true,brake:true,engine:false,paused:false,light:false,fuel:1,temp:20,rpm:0,wind:0,windDirection:0,gust:0,autopilot:false,targetHeading:0,targetAltitude:1000,aero:{airspeed:0,aoa:0,sideslip:0,loadFactor:1,stallWarning:false},camera:'chase',assist:'easy',onGround:true,vs:0};
 const missions={
  free:{name:"自由飞行",checkpoints:[],description:"自由探索，不设任务限制。"},
+ custom:{name:"自定义航线",checkpoints:[],description:"在任务编辑器中添加航点。"},
  circuit:{name:"航线巡检",checkpoints:[{x:0,z:480,label:"北侧航点"},{x:420,z:480,label:"东侧航点"},{x:420,z:-360,label:"南侧航点"},{x:0,z:-520,label:"返场航点"}],description:"依次穿越 4 个航点，再返回跑道完成着陆。"},
  landing:{name:"起降挑战",checkpoints:[],description:"完成一次起飞，并在跑道范围内平稳着陆。"}
 };
 const missionState={id:"circuit",index:0,airborne:false,completed:false,score:0,lastLanding:"尚未着陆"};
 const waypointGroup=new THREE.Group();scene.add(waypointGroup);
 const waypointMeshes=[];
-for(let i=0;i<4;i++){const ring=new THREE.Mesh(new THREE.TorusGeometry(28,2.2,8,32),new THREE.MeshBasicMaterial({color:0x69f3d5,transparent:true,opacity:.85}));ring.rotation.x=Math.PI/2;waypointGroup.add(ring);waypointMeshes.push(ring)}
+for(let i=0;i<8;i++){const ring=new THREE.Mesh(new THREE.TorusGeometry(28,2.2,8,32),new THREE.MeshBasicMaterial({color:0x69f3d5,transparent:true,opacity:.85}));ring.rotation.x=Math.PI/2;waypointGroup.add(ring);waypointMeshes.push(ring)}
 function currentMission(){return missions[missionState.id]}
 function refreshMissionUI(){
- const m=currentMission(),goal=missionState.completed?"任务完成！":missionState.id==="circuit"?(missionState.index<m.checkpoints.length?"航点 "+(missionState.index+1)+"/"+m.checkpoints.length+" · "+m.checkpoints[missionState.index].label:"航点已完成，返场着陆"):(missionState.airborne?"返场并平稳着陆":"启动发动机并起飞");
+ const m=currentMission(),goal=missionState.completed?"任务完成！":m.checkpoints.length?(missionState.index<m.checkpoints.length?"航点 "+(missionState.index+1)+"/"+m.checkpoints.length+" · "+m.checkpoints[missionState.index].label:"航点已完成，返场着陆"):(missionState.airborne?"返场并平稳着陆":"启动发动机并起飞");
  $("missionName").textContent=m.name;$("missionGoal").textContent=goal;$("missionScore").textContent=String(missionState.score).padStart(4,"0");$("missionDesc").textContent=missionState.lastLanding;
  waypointMeshes.forEach((mesh,i)=>{const p=m.checkpoints[i];mesh.visible=!!p&&i>=missionState.index; if(p){mesh.position.set(p.x,Math.max(90,s.pos.y+65),p.z);mesh.material.opacity=i===missionState.index?1:.35}});
 }
@@ -60,7 +89,7 @@ function handleLanding(impactVy){
 function updateMission(){
  if(!s.onGround)missionState.airborne=true;
  const m=currentMission();
- if(missionState.id==="circuit"&&!missionState.completed&&missionState.index<m.checkpoints.length){
+ if(m.checkpoints.length&&!missionState.completed&&missionState.index<m.checkpoints.length){
   const p=m.checkpoints[missionState.index],d=Math.hypot(s.pos.x-p.x,s.pos.z-p.z);
   if(d<65&&s.pos.y>35&&s.pos.y<450){missionState.index++;missionState.score+=150;toast("航点通过："+p.label);refreshMissionUI()}
  }
@@ -94,9 +123,18 @@ $('cycleCamera').onclick=cycleCamera;
 $('difficulty').onchange=e=>{s.assist=e.target.value;toast('操纵辅助：'+({easy:'辅助驾驶',normal:'标准',realistic:'真实操纵'}[s.assist]))};
 $("missionSelect").onchange=e=>setMission(e.target.value);
 $("weatherPreset").onchange=e=>{
- const presets={clear:{wind:0,gust:0,visibility:8500,label:"晴朗"},breeze:{wind:8,gust:2,visibility:7000,label:"微风"},gusty:{wind:15,gust:8,visibility:5200,label:"阵风"},fog:{wind:3,gust:0,visibility:1500,label:"低能见度"},storm:{wind:22,gust:12,visibility:3000,label:"强风天气"}};
- const w=presets[e.target.value];s.wind=w.wind;s.gust=w.gust;$("wind").value=String(w.wind<=0?0:w.wind<=5?5:w.wind<=12?12:20);$("gust").value=String(w.gust<=0?0:w.gust<=3?3:w.gust<=7?7:12);scene.fog.near=Math.max(250,w.visibility*.18);scene.fog.far=w.visibility;scene.background.set(e.target.value==="fog"?0x9aaeb5:e.target.value==="storm"?0x526574:0x9bc8dd);toast("天气："+w.label+" · 风 "+w.wind+" kt");
+ const presets={clear:{wind:0,gust:0,label:"晴朗",rain:false,clouds:false},breeze:{wind:8,gust:2,label:"微风",rain:false,clouds:true},gusty:{wind:15,gust:8,label:"阵风",rain:false,clouds:true},fog:{wind:3,gust:0,label:"低能见度",rain:false,clouds:true},storm:{wind:22,gust:12,label:"强风天气",rain:true,clouds:true},rain:{wind:12,gust:7,label:"降雨",rain:true,clouds:true},cloudy:{wind:5,gust:2,label:"多云",rain:false,clouds:true}};
+ const w=presets[e.target.value];environment.weather=e.target.value;s.wind=w.wind;s.gust=w.gust;$("wind").value=String(w.wind<=0?0:w.wind<=5?5:w.wind<=12?12:20);$("gust").value=String(w.gust<=0?0:w.gust<=3?3:w.gust<=7?7:12);rain.visible=w.rain;cloudGroup.visible=w.clouds;applyDaylight(environment.autoTime);toast("天气："+w.label+" · 风 "+w.wind+" kt");
 };
+$("dayPreset").onchange=e=>{environment.day=e.target.value;applyDaylight(environment.autoTime);toast("光照："+e.target.options[e.target.selectedIndex].text)};
+$("addWaypoint").onclick=()=>{
+ const m=missions.custom;if(m.checkpoints.length>=8){toast("最多创建 8 个航点");return}
+ const x=Number($("waypointX").value),z=Number($("waypointZ").value);
+ if(!Number.isFinite(x)||!Number.isFinite(z)||Math.abs(x)>2500||Math.abs(z)>2500){toast("坐标范围：-2500 至 2500 米");return}
+ m.checkpoints.push({x,z,label:"自定义点 "+m.checkpoints.length+1});$("missionSelect").value="custom";missionState.id="custom";missionState.index=0;missionState.airborne=false;missionState.completed=false;missionState.score=0;missionState.lastLanding="已添加航点 "+m.checkpoints.length;refreshMissionUI();toast("航点已添加："+x+", "+z);
+};
+$("clearWaypoints").onclick=()=>{missions.custom.checkpoints.length=0;setMission("custom");toast("自定义航线已清空")};
+setMission("circuit");
 $("tutorialToggle").onclick=()=>{const on=$("tutorialToggle").dataset.on!=="1";$("tutorialToggle").dataset.on=on?"1":"0";$("tutorialToggle").textContent=on?"关闭教学":"开启教学";$("tutorialText").textContent=on?"教学：启动发动机 → 释放刹车 → 推油门起飞。":"教学已关闭";};
 setMission("circuit");
 const canvas=$('view');
@@ -183,8 +221,18 @@ else if(s.camera==='orbit'){
  camera.position.lerp(desired,Math.min(1,dt*5));camera.lookAt(target);
 }
 else{chase.copy(plane.position).add(new THREE.Vector3(0,8,-24).applyAxisAngle(new THREE.Vector3(0,1,0),s.yaw));camera.position.lerp(chase,Math.min(1,dt*3));look.copy(plane.position).add(new THREE.Vector3(0,1,12).applyAxisAngle(new THREE.Vector3(0,1,0),s.yaw));camera.lookAt(look)}}
-function hud(){refreshMissionUI();let speed=(s.airSpeed??s.vel.length())/KNOT,groundSpeed=s.vel.length()/KNOT,hdg=Math.round((s.yaw/DEG+360)%360);$('speed').textContent=Math.round(speed);$('alt').textContent=Math.round(s.pos.y*FT)+' ft';$('vsi').textContent=Math.round(s.vs)+' fpm';$('hdg').textContent=String(hdg).padStart(3,'0')+'°';$('gs').textContent=Math.round(groundSpeed)+' kt';$('pitch').textContent=(s.pitch/DEG).toFixed(1)+'°';$('bank').textContent=(s.roll/DEG).toFixed(1)+'°';$('aoa').textContent=(s.aero.aoa/DEG).toFixed(1)+'°';$('slip').textContent=(s.aero.sideslip/DEG).toFixed(1)+'°';$('load').textContent=(s.aero.loadFactor||0).toFixed(2)+' G';$('rpm').textContent=Math.round(s.rpm);$('fuel').textContent=Math.round(s.fuel*100)+'%';$('temp').textContent=Math.round(s.temp)+'°C';$('engineState').textContent=s.engine?'运行中':'关闭';$('flightState').textContent=s.onGround?'地面 / TAXI':'空中 / AIRBORNE';$('compass').textContent=String(hdg).padStart(3,'0')+'°';$('clock').textContent='SIM '+new Date().toLocaleTimeString('zh-CN');$('hint').textContent=$("tutorialToggle").dataset.on==="1"?"教学："+(s.onGround?(s.engine?(s.brake?"释放刹车并逐渐推油门":"继续增加油门准备起飞"):"按 I 启动发动机"):"保持姿态，完成航点并练习平稳着陆"):s.stallWarning?'失速警告：降低迎角并恢复空速':s.autopilot?'自动驾驶：'+(s.targetAltitude)+' ft / '+String(Math.round(s.targetHeading)).padStart(3,'0')+'°':s.onGround?'地面：启动发动机、释放刹车并逐渐增加油门':'空中：保持空速，协调转弯并注意失速';
+function drawNavMap(){
+ const el=$("navMap");if(!el)return;const ctx=el.getContext("2d"),w=el.width,h=el.height,cx=w/2,cy=h/2,scale=.105;
+ ctx.clearRect(0,0,w,h);ctx.fillStyle="#081b28";ctx.fillRect(0,0,w,h);
+ ctx.strokeStyle="#284657";ctx.lineWidth=1;for(let r=30;r<100;r+=30){ctx.beginPath();ctx.arc(cx,cy,r,0,Math.PI*2);ctx.stroke()}
+ ctx.strokeStyle="#d8d8c9";ctx.lineWidth=8;ctx.beginPath();ctx.moveTo(cx,cy-78);ctx.lineTo(cx,cy+78);ctx.stroke();
+ ctx.strokeStyle="#6e8490";ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(cx+7,cy-35);ctx.lineTo(cx+20,cy-35);ctx.lineTo(cx+20,cy+35);ctx.stroke();
+ const m=currentMission();m.checkpoints.forEach((p,i)=>{const x=cx+p.x*scale,y=cy+p.z*scale;ctx.beginPath();ctx.arc(x,y,4,0,Math.PI*2);ctx.fillStyle=i<missionState.index?"#6caa8d":"#75e8d7";ctx.fill()});
+ const px=cx+s.pos.x*scale,py=cy+s.pos.z*scale;ctx.save();ctx.translate(px,py);ctx.rotate(s.yaw);ctx.fillStyle="#fff4b0";ctx.beginPath();ctx.moveTo(0,9);ctx.lineTo(-5,-6);ctx.lineTo(0,-3);ctx.lineTo(5,-6);ctx.closePath();ctx.fill();ctx.restore();
+ ctx.fillStyle="#9cb6c6";ctx.font="9px monospace";ctx.fillText("N",cx-3,12);ctx.fillText("S",cx-3,h-6);
+}
+function hud(){refreshMissionUI();drawNavMap();let speed=(s.airSpeed??s.vel.length())/KNOT,groundSpeed=s.vel.length()/KNOT,hdg=Math.round((s.yaw/DEG+360)%360);$('speed').textContent=Math.round(speed);$('alt').textContent=Math.round(s.pos.y*FT)+' ft';$('vsi').textContent=Math.round(s.vs)+' fpm';$('hdg').textContent=String(hdg).padStart(3,'0')+'°';$('gs').textContent=Math.round(groundSpeed)+' kt';$('pitch').textContent=(s.pitch/DEG).toFixed(1)+'°';$('bank').textContent=(s.roll/DEG).toFixed(1)+'°';$('aoa').textContent=(s.aero.aoa/DEG).toFixed(1)+'°';$('slip').textContent=(s.aero.sideslip/DEG).toFixed(1)+'°';$('load').textContent=(s.aero.loadFactor||0).toFixed(2)+' G';$('rpm').textContent=Math.round(s.rpm);$('fuel').textContent=Math.round(s.fuel*100)+'%';$('temp').textContent=Math.round(s.temp)+'°C';$('engineState').textContent=s.engine?'运行中':'关闭';$('flightState').textContent=s.onGround?'地面 / TAXI':'空中 / AIRBORNE';$('compass').textContent=String(hdg).padStart(3,'0')+'°';$('clock').textContent='SIM '+new Date().toLocaleTimeString('zh-CN');$('hint').textContent=$("tutorialToggle").dataset.on==="1"?"教学："+(s.onGround?(s.engine?(s.brake?"释放刹车并逐渐推油门":"继续增加油门准备起飞"):"按 I 启动发动机"):"保持姿态，完成航点并练习平稳着陆"):s.stallWarning?'失速警告：降低迎角并恢复空速':s.autopilot?'自动驾驶：'+(s.targetAltitude)+' ft / '+String(Math.round(s.targetHeading)).padStart(3,'0')+'°':s.onGround?'地面：启动发动机、释放刹车并逐渐增加油门':'空中：保持空速，协调转弯并注意失速';
 cockpit.update({airspeed:s.airSpeed??0,altitude:s.pos.y*FT,vs:s.vs,heading:s.yaw,pitch:s.pitch,roll:s.roll});
 const h=document.querySelector('.horizon');h.style.transform='rotate('+(-s.roll/DEG)+'deg) translateY('+(s.pitch*90)+'px)';}
-function frame(now){requestAnimationFrame(frame);let dt=Math.min(.04,(now-last)/1000||0);last=now;if(!s.paused){physics(dt);update3D(dt);hud()}renderer.render(scene,camera)}requestAnimationFrame(frame);
+function frame(now){requestAnimationFrame(frame);let dt=Math.min(.04,(now-last)/1000||0);last=now;if(!s.paused){physics(dt);environment.autoTime+=dt;applyDaylight(environment.autoTime);if(rain.visible){rain.position.set(s.pos.x,0,s.pos.z);const a=rainGeo.attributes.position;for(let i=0;i<rainCount;i++){let y=a.array[i*3+1]-dt*210;if(y<0){y=220+Math.random()*60;a.array[i*3]=(Math.random()-.5)*360;a.array[i*3+2]=(Math.random()-.5)*360}a.array[i*3+1]=y}a.needsUpdate=true}update3D(dt);hud()}renderer.render(scene,camera)}requestAnimationFrame(frame);
 addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(devicePixelRatio,1.7))});sync();toast('欢迎来到 SKYBOUND · 按 H 查看操作指南');
