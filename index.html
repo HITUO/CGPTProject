@@ -2,7 +2,7 @@
 <html lang="zh-CN">
 <head>
 <meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="theme-color" content="#071522"><title>SKYBOUND 6.0 · 3D 飞行模拟器</title>
+<meta name="theme-color" content="#071522"><title>SKYBOUND 7.0 · 3D 飞行模拟器</title>
 <link rel="stylesheet" href="./style.css">
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js"}}</script>
 </head>
@@ -20,6 +20,12 @@
 <div><label>迎角 AOA</label><b id="aoa">0.0°</b></div><div><label>侧滑 BETA</label><b id="slip">0.0°</b></div><div><label>过载 LOAD</label><b id="load">1.00 G</b></div>
 </div><hr><h3>发动机</h3>
 <div class="line"><span>状态</span><b id="engineState">关闭</b></div><div class="line"><span>RPM</span><b id="rpm">0</b></div><div class="line"><span>燃油</span><b id="fuel">100%</b></div><div class="line"><span>温度</span><b id="temp">20°C</b></div>
+<hr><h3>飞行记录 <small>RECORDER</small></h3>
+<div class="recorder-card"><div class="line"><span>记录状态</span><b id="recStatus">尚无记录</b></div>
+<div class="actions"><button id="recordFlight">开始录制</button><button id="replayFlight">播放回放</button></div>
+<input id="replaySeek" class="replay-seek" type="range" min="0" max="1000" value="0" disabled aria-label="回放进度">
+<button id="exportFlight" class="export-flight">导出 CSV 飞行数据</button>
+<small>最多保留最近约 6 分钟（1800 个采样点）。CSV 可用 Excel 分析。</small></div>
 <hr><h3>飞行构型</h3><div class="line"><span>襟翼</span><b id="flapState">0°</b></div><div class="line"><span>起落架</span><b id="gearState">放下</b></div>
 </aside>
 <aside class="panel controls">
