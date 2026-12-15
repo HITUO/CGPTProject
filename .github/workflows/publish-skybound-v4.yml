@@ -1,0 +1,37 @@
+name: Publish SKYBOUND 4.0.0
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - .github/workflows/publish-skybound-v4.yml
+
+permissions:
+  contents: write
+
+jobs:
+  validate-and-release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out release source
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Validate JavaScript syntax
+        run: |
+          node --input-type=module --check < main.js
+          for file in src/*.js; do
+            node --input-type=module --check < "$file"
+          done
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v4.0.0
+          target_commitish: ${{ github.sha }}
+          name: SKYBOUND 4.0.0
+          body_path: RELEASE_NOTES_v4.0.0.md
+          draft: false
+          prerelease: false
