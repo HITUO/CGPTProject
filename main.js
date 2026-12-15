@@ -31,8 +31,15 @@ const propeller=new THREE.Group();plane.add(propeller);propeller.position.z=6.7;
 const wheels=[];for(let x of [-2.3,2.3]){part(new THREE.CylinderGeometry(.08,.1,1.3,8),metal,plane,x,-.8,1.1);let w=part(new THREE.CylinderGeometry(.48,.48,.22,16),rubber,plane,x,-1.35,1.1);w.rotation.z=Math.PI/2;wheels.push(w)}
 const tailWheel=part(new THREE.CylinderGeometry(.22,.22,.13,12),rubber,plane,0,-.75,-5.7);tailWheel.rotation.z=Math.PI/2;
 const lamp=new THREE.SpotLight(0xffedc8,0,260,Math.PI/7,.5,1);plane.add(lamp);lamp.position.set(0,-.1,5.8);lamp.target.position.set(0,-2,80);plane.add(lamp.target);
-const s={pos:new THREE.Vector3(),vel:new THREE.Vector3(),yaw:0,pitch:0,roll:0,p:0,q:0,r:0,throttle:0,mixture:1,prop:1,trim:0,aileron:0,elevator:0,rudder:0,flaps:0,gear:true,brake:true,engine:false,paused:false,light:false,fuel:1,temp:20,rpm:0,wind:0,windDirection:0,gust:0,autopilot:false,targetHeading:0,targetAltitude:1000,aero:{airspeed:0,aoa:0,sideslip:0,loadFactor:1,stallWarning:false},camera:'chase',onGround:true,vs:0};
+const s={pos:new THREE.Vector3(),vel:new THREE.Vector3(),yaw:0,pitch:0,roll:0,p:0,q:0,r:0,throttle:0,mixture:1,prop:1,trim:0,aileron:0,elevator:0,rudder:0,flaps:0,gear:true,brake:true,engine:false,paused:false,light:false,fuel:1,temp:20,rpm:0,wind:0,windDirection:0,gust:0,autopilot:false,targetHeading:0,targetAltitude:1000,aero:{airspeed:0,aoa:0,sideslip:0,loadFactor:1,stallWarning:false},camera:'chase',assist:'normal',onGround:true,vs:0};
 const keys=new Set();let last=performance.now(),toastTimer;
+const mouseFlight={x:0,y:0,active:false,startX:0,startY:0};
+const orbit={yaw:0,pitch:.22,distance:34,dragging:false,lastX:0,lastY:0};
+const cameraModes=['chase','cockpit','tower','orbit'];
+const cameraNames={chase:'追踪视角',cockpit:'驾驶舱视角',tower:'塔台视角',orbit:'自由环绕视角'};
+function setCamera(mode){s.camera=mode;$('camera').value=mode;toast('视角：'+cameraNames[mode])}
+function cycleCamera(){setCamera(cameraModes[(cameraModes.indexOf(s.camera)+1)%cameraModes.length])}
+$('camera').innerHTML='<option value="chase">追踪视角</option><option value="cockpit">驾驶舱视角</option><option value="tower">塔台视角</option><option value="orbit">自由环绕视角</option>';
 function toast(msg){$('toast').textContent=msg;$('toast').classList.add('show');clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('toast').classList.remove('show'),2000)}
 function sync(){for(let [id,v] of [['throttle',s.throttle*100],['mixture',s.mixture*100],['prop',s.prop*100],['trim',s.trim*100]])$(id).value=Math.round(v);for(let [id,v] of [['throttleVal',s.throttle*100],['mixtureVal',s.mixture*100],['propVal',s.prop*100],['trimVal',s.trim*100]])$(id).textContent=Math.round(v)+'%';
 $('engine').textContent=s.engine?'关闭':'启动';$('engine').classList.toggle('active',s.engine);
@@ -48,25 +55,56 @@ $('gust').onchange=e=>{s.gust=+e.target.value;toast('阵风强度：'+s.gust+' k
 $('targetHeading').oninput=e=>{s.targetHeading=+e.target.value;$('targetHeadingValue').textContent=String(Math.round(s.targetHeading)).padStart(3,'0')+'°'};
 $('targetAltitude').oninput=e=>{s.targetAltitude=+e.target.value;$('targetAltitudeValue').textContent=s.targetAltitude+' ft'};
 $('autopilot').onclick=()=>{s.autopilot=!s.autopilot;sync();toast(s.autopilot?'自动驾驶已接通':'自动驾驶已断开')};
-$('camera').onchange=e=>s.camera=e.target.value;
+$('camera').onchange=e=>{s.camera=e.target.value;toast('视角：'+cameraNames[s.camera])};
+$('cycleCamera').onclick=cycleCamera;
+$('difficulty').onchange=e=>{s.assist=e.target.value;toast('操纵辅助：'+({easy:'辅助驾驶',normal:'标准',realistic:'真实操纵'}[s.assist]))};
+const canvas=$('view');
+canvas.addEventListener('contextmenu',e=>e.preventDefault());
+canvas.addEventListener('pointerdown',e=>{
+ if(e.button===0){mouseFlight.active=true;mouseFlight.startX=e.clientX;mouseFlight.startY=e.clientY;mouseFlight.x=0;mouseFlight.y=0}
+ if(e.button===2){orbit.dragging=true;orbit.lastX=e.clientX;orbit.lastY=e.clientY}
+ canvas.setPointerCapture(e.pointerId);
+});
+canvas.addEventListener('pointermove',e=>{
+ if(mouseFlight.active&&(e.buttons&1)){
+  mouseFlight.x=clamp((e.clientX-mouseFlight.startX)/115,-1,1);
+  mouseFlight.y=clamp((e.clientY-mouseFlight.startY)/115,-1,1);
+ }
+ if(orbit.dragging&&(e.buttons&2)){
+  orbit.yaw-=(e.clientX-orbit.lastX)*.006;
+  orbit.pitch=clamp(orbit.pitch+(e.clientY-orbit.lastY)*.004,-.12,1.15);
+  orbit.lastX=e.clientX;orbit.lastY=e.clientY;
+ }
+});
+function releasePointer(){mouseFlight.active=false;mouseFlight.x=0;mouseFlight.y=0;orbit.dragging=false}
+canvas.addEventListener('pointerup',releasePointer);
+canvas.addEventListener('pointercancel',releasePointer);
+canvas.addEventListener('wheel',e=>{if(s.camera==='orbit'){orbit.distance=clamp(orbit.distance+e.deltaY*.025,10,90);e.preventDefault()}},{passive:false});
 function pause(){s.paused=!s.paused;$('pause').textContent=s.paused?'继续模拟':'暂停模拟';toast(s.paused?'模拟暂停':'模拟继续')}
 $('pause').onclick=pause;
 function reset(){Object.assign(s,{pos:new THREE.Vector3(),vel:new THREE.Vector3(),yaw:0,pitch:0,roll:0,p:0,q:0,r:0,throttle:0,mixture:1,prop:1,trim:0,aileron:0,elevator:0,rudder:0,flaps:0,gear:true,brake:true,engine:false,autopilot:false,paused:false,light:false,fuel:1,temp:20,rpm:0,onGround:true,vs:0});lamp.intensity=0;$('pause').textContent='暂停模拟';sync();toast('飞行状态已重置')}
 $('reset').onclick=reset;
 function showHelp(show){$('modal').classList.toggle('hidden',!show)}$('help').onclick=()=>showHelp(true);$('close').onclick=()=>showHelp(false);
-addEventListener('keydown',e=>{if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight',' '].includes(e.key))e.preventDefault();if(e.repeat)return;let k=e.key.toLowerCase();keys.add(k);if(k==='h')showHelp($('modal').classList.contains('hidden'));if(k==='i')$('engine').click();if(k==='g')$('gear').click();if(k==='b')$('brake').click();if(k==='f'){s.flaps=s.flaps===0?10:s.flaps===10?20:s.flaps===20?30:0;sync()}if(k==='p')pause();if(k==='r')reset()});
-addEventListener('keyup',e=>keys.delete(e.key.toLowerCase()));addEventListener('blur',()=>keys.clear());
+addEventListener('keydown',e=>{if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight',' '].includes(e.key))e.preventDefault();if(e.repeat)return;let k=e.key.toLowerCase();keys.add(k);if(k==='h')showHelp($('modal').classList.contains('hidden'));if(k==='v')cycleCamera();if(['1','2','3','4'].includes(k))setCamera(cameraModes[+k-1]);if(k==='i')$('engine').click();if(k==='g')$('gear').click();if(k==='b')$('brake').click();if(k==='f'){s.flaps=s.flaps===0?10:s.flaps===10?20:s.flaps===20?30:0;sync()}if(k==='p')pause();if(k==='r')reset()});
+addEventListener('keyup',e=>keys.delete(e.key.toLowerCase()));addEventListener('blur',()=>{keys.clear();releasePointer()});
 function physics(dt){
 const manualA=(keys.has('a')||keys.has('arrowleft')?-1:0)+(keys.has('d')||keys.has('arrowright')?1:0);
 const manualE=(keys.has('w')||keys.has('arrowdown')?1:0)+(keys.has('s')||keys.has('arrowup')?-1:0);
 const manualR=(keys.has('q')?-1:0)+(keys.has('e')?1:0);
-let a=manualA,e=manualE,r=manualR;
+let a=clamp(manualA+mouseFlight.x,-1,1),e=clamp(manualE-mouseFlight.y,-1,1),r=manualR;
 if(s.autopilot){
   const targetAlt=s.targetAltitude/FT,headingError=Math.atan2(Math.sin((s.targetHeading*DEG)-s.yaw),Math.cos((s.targetHeading*DEG)-s.yaw));
   const targetBank=clamp(headingError*.85,-TRAINER_AIRCRAFT.maxBankRad,TRAINER_AIRCRAFT.maxBankRad);
   a=clamp(targetBank*.1333+(targetBank-s.roll)*.5,-1,1);
   e=clamp((targetAlt-s.pos.y)*.00042-s.vel.y*.045,-.7,.7);
   r=clamp(-(s.aero.sideslip||0)*1.8,-.5,.5);
+}
+if(!s.autopilot){
+ const level=s.assist==='easy'?1:(s.assist==='normal'?.38:0);
+ a=clamp(a-s.roll*level*.9,-1,1);
+ e=clamp(e-s.pitch*level*.42,-1,1);
+ if(s.assist!=='realistic')r=clamp(r-s.aero.sideslip*(s.assist==='easy'?2.4:1.4),-1,1);
+ if(s.aero.stallWarning&&s.assist==='easy'&&e>0)e*=.25;
 }
 s.aileron=lerp(s.aileron,a,Math.min(1,dt*4));s.elevator=lerp(s.elevator,e,Math.min(1,dt*3));s.rudder=lerp(s.rudder,r,Math.min(1,dt*3));
 if(keys.has('shift'))s.throttle=clamp(s.throttle+dt*.22,0,1);if(keys.has('control'))s.throttle=clamp(s.throttle-dt*.22,0,1);
@@ -95,6 +133,12 @@ const chase=new THREE.Vector3(),look=new THREE.Vector3();
 function update3D(dt){plane.position.copy(s.pos);plane.rotation.order='YXZ';plane.rotation.set(s.pitch,s.yaw,-s.roll);wheels.forEach(w=>w.position.y=-1.35+(s.gear?0:.8));tailWheel.position.y=-.75+(s.gear?0:.8);
 if(s.camera==='cockpit'){camera.position.copy(plane.position).add(new THREE.Vector3(0,1.15,1).applyAxisAngle(new THREE.Vector3(0,1,0),s.yaw));camera.lookAt(plane.position.clone().add(new THREE.Vector3(Math.sin(s.yaw)*80,0,Math.cos(s.yaw)*80)))}
 else if(s.camera==='tower'){camera.position.lerp(new THREE.Vector3(180,110,260),dt*.8);camera.lookAt(plane.position)}
+else if(s.camera==='orbit'){
+ const cp=Math.cos(orbit.pitch),sp=Math.sin(orbit.pitch),sy=Math.sin(orbit.yaw),cy=Math.cos(orbit.yaw);
+ const target=plane.position.clone().add(new THREE.Vector3(0,1,0));
+ const desired=target.clone().add(new THREE.Vector3(sy*cp*orbit.distance,sp*orbit.distance,cy*cp*orbit.distance));
+ camera.position.lerp(desired,Math.min(1,dt*5));camera.lookAt(target);
+}
 else{chase.copy(plane.position).add(new THREE.Vector3(0,8,-24).applyAxisAngle(new THREE.Vector3(0,1,0),s.yaw));camera.position.lerp(chase,Math.min(1,dt*3));look.copy(plane.position).add(new THREE.Vector3(0,1,12).applyAxisAngle(new THREE.Vector3(0,1,0),s.yaw));camera.lookAt(look)}}
 function hud(){let speed=(s.airSpeed??s.vel.length())/KNOT,groundSpeed=s.vel.length()/KNOT,hdg=Math.round((s.yaw/DEG+360)%360);$('speed').textContent=Math.round(speed);$('alt').textContent=Math.round(s.pos.y*FT)+' ft';$('vsi').textContent=Math.round(s.vs)+' fpm';$('hdg').textContent=String(hdg).padStart(3,'0')+'°';$('gs').textContent=Math.round(groundSpeed)+' kt';$('pitch').textContent=(s.pitch/DEG).toFixed(1)+'°';$('bank').textContent=(s.roll/DEG).toFixed(1)+'°';$('aoa').textContent=(s.aero.aoa/DEG).toFixed(1)+'°';$('slip').textContent=(s.aero.sideslip/DEG).toFixed(1)+'°';$('load').textContent=(s.aero.loadFactor||0).toFixed(2)+' G';$('rpm').textContent=Math.round(s.rpm);$('fuel').textContent=Math.round(s.fuel*100)+'%';$('temp').textContent=Math.round(s.temp)+'°C';$('engineState').textContent=s.engine?'运行中':'关闭';$('flightState').textContent=s.onGround?'地面 / TAXI':'空中 / AIRBORNE';$('compass').textContent=String(hdg).padStart(3,'0')+'°';$('clock').textContent='SIM '+new Date().toLocaleTimeString('zh-CN');$('hint').textContent=s.stallWarning?'失速警告：降低迎角并恢复空速':s.autopilot?'自动驾驶：'+(s.targetAltitude)+' ft / '+String(Math.round(s.targetHeading)).padStart(3,'0')+'°':s.onGround?'地面：启动发动机、释放刹车并逐渐增加油门':'空中：保持空速，协调转弯并注意失速';
 cockpit.update({airspeed:s.airSpeed??0,altitude:s.pos.y*FT,vs:s.vs,heading:s.yaw,pitch:s.pitch,roll:s.roll});
