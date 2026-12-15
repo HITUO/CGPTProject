@@ -1,6 +1,8 @@
 import * as THREE from 'three';
 import { TRAINER_AIRCRAFT } from './src/aircraft-config.js';
 import { calculateAerodynamics, windVector } from './src/flight-model.js';
+import { buildCockpit } from './src/cockpit.js';
+import { integrateAttitude } from './src/rigid-body.js';
 const $=id=>document.getElementById(id), clamp=(x,a,b)=>Math.max(a,Math.min(b,x)), lerp=(a,b,t)=>a+(b-a)*t;
 const DEG=Math.PI/180,KNOT=.514444,FT=3.28084;
 const scene=new THREE.Scene();scene.background=new THREE.Color(0x9bc8dd);scene.fog=new THREE.Fog(0x9bc8dd,1800,8500);
@@ -17,6 +19,7 @@ for(let x of [-17,17]){let edge=new THREE.Mesh(new THREE.BoxGeometry(.8,.08,1450
 const treeGeo=new THREE.ConeGeometry(5,18,6),treeMat=material(0x345c3d),trunkGeo=new THREE.CylinderGeometry(1,1.3,5,6),trunkMat=material(0x65503a);
 for(let i=0;i<190;i++){let x=(Math.random()-.5)*3800,z=(Math.random()-.5)*3800;if(Math.abs(x)<100&&Math.abs(z)<900)continue;let t=new THREE.Mesh(treeGeo,treeMat);t.position.set(x,7,z);t.castShadow=true;scene.add(t);let tr=new THREE.Mesh(trunkGeo,trunkMat);tr.position.set(x,-.5,z);scene.add(tr)}
 const plane=new THREE.Group();scene.add(plane);
+const cockpit=buildCockpit(THREE,plane);
 const white=material(0xe7e9e5,.35),blue=material(0x1e536f,.35),glass=new THREE.MeshStandardMaterial({color:0x244c60,metalness:.4,roughness:.2,transparent:true,opacity:.8}),dark=material(0x202a31),rubber=material(0x15191c),metal=material(0x9aa5a8,.3,.7);
 function part(g,m,parent=plane,x=0,y=0,z=0){let o=new THREE.Mesh(g,m);o.position.set(x,y,z);o.castShadow=true;o.receiveShadow=true;parent.add(o);return o}
 part(new THREE.CylinderGeometry(.78,.9,9,16),white,plane,0,0,0).rotation.x=Math.PI/2;
@@ -28,7 +31,7 @@ const propeller=new THREE.Group();plane.add(propeller);propeller.position.z=6.7;
 const wheels=[];for(let x of [-2.3,2.3]){part(new THREE.CylinderGeometry(.08,.1,1.3,8),metal,plane,x,-.8,1.1);let w=part(new THREE.CylinderGeometry(.48,.48,.22,16),rubber,plane,x,-1.35,1.1);w.rotation.z=Math.PI/2;wheels.push(w)}
 const tailWheel=part(new THREE.CylinderGeometry(.22,.22,.13,12),rubber,plane,0,-.75,-5.7);tailWheel.rotation.z=Math.PI/2;
 const lamp=new THREE.SpotLight(0xffedc8,0,260,Math.PI/7,.5,1);plane.add(lamp);lamp.position.set(0,-.1,5.8);lamp.target.position.set(0,-2,80);plane.add(lamp.target);
-const s={pos:new THREE.Vector3(),vel:new THREE.Vector3(),yaw:0,pitch:0,roll:0,throttle:0,mixture:1,prop:1,trim:0,aileron:0,elevator:0,rudder:0,flaps:0,gear:true,brake:true,engine:false,paused:false,light:false,fuel:1,temp:20,rpm:0,wind:0,windDirection:0,gust:0,autopilot:false,targetHeading:0,targetAltitude:1000,aero:{airspeed:0,aoa:0,sideslip:0,loadFactor:1,stallWarning:false},camera:'chase',onGround:true,vs:0};
+const s={pos:new THREE.Vector3(),vel:new THREE.Vector3(),yaw:0,pitch:0,roll:0,p:0,q:0,r:0,throttle:0,mixture:1,prop:1,trim:0,aileron:0,elevator:0,rudder:0,flaps:0,gear:true,brake:true,engine:false,paused:false,light:false,fuel:1,temp:20,rpm:0,wind:0,windDirection:0,gust:0,autopilot:false,targetHeading:0,targetAltitude:1000,aero:{airspeed:0,aoa:0,sideslip:0,loadFactor:1,stallWarning:false},camera:'chase',onGround:true,vs:0};
 const keys=new Set();let last=performance.now(),toastTimer;
 function toast(msg){$('toast').textContent=msg;$('toast').classList.add('show');clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('toast').classList.remove('show'),2000)}
 function sync(){for(let [id,v] of [['throttle',s.throttle*100],['mixture',s.mixture*100],['prop',s.prop*100],['trim',s.trim*100]])$(id).value=Math.round(v);for(let [id,v] of [['throttleVal',s.throttle*100],['mixtureVal',s.mixture*100],['propVal',s.prop*100],['trimVal',s.trim*100]])$(id).textContent=Math.round(v)+'%';
@@ -48,7 +51,7 @@ $('autopilot').onclick=()=>{s.autopilot=!s.autopilot;sync();toast(s.autopilot?'�
 $('camera').onchange=e=>s.camera=e.target.value;
 function pause(){s.paused=!s.paused;$('pause').textContent=s.paused?'继续模拟':'暂停模拟';toast(s.paused?'模拟暂停':'模拟继续')}
 $('pause').onclick=pause;
-function reset(){Object.assign(s,{pos:new THREE.Vector3(),vel:new THREE.Vector3(),yaw:0,pitch:0,roll:0,throttle:0,mixture:1,prop:1,trim:0,aileron:0,elevator:0,rudder:0,flaps:0,gear:true,brake:true,engine:false,autopilot:false,paused:false,light:false,fuel:1,temp:20,rpm:0,onGround:true,vs:0});lamp.intensity=0;$('pause').textContent='暂停模拟';sync();toast('飞行状态已重置')}
+function reset(){Object.assign(s,{pos:new THREE.Vector3(),vel:new THREE.Vector3(),yaw:0,pitch:0,roll:0,p:0,q:0,r:0,throttle:0,mixture:1,prop:1,trim:0,aileron:0,elevator:0,rudder:0,flaps:0,gear:true,brake:true,engine:false,autopilot:false,paused:false,light:false,fuel:1,temp:20,rpm:0,onGround:true,vs:0});lamp.intensity=0;$('pause').textContent='暂停模拟';sync();toast('飞行状态已重置')}
 $('reset').onclick=reset;
 function showHelp(show){$('modal').classList.toggle('hidden',!show)}$('help').onclick=()=>showHelp(true);$('close').onclick=()=>showHelp(false);
 addEventListener('keydown',e=>{if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight',' '].includes(e.key))e.preventDefault();if(e.repeat)return;let k=e.key.toLowerCase();keys.add(k);if(k==='h')showHelp($('modal').classList.contains('hidden'));if(k==='i')$('engine').click();if(k==='g')$('gear').click();if(k==='b')$('brake').click();if(k==='f'){s.flaps=s.flaps===0?10:s.flaps===10?20:s.flaps===20?30:0;sync()}if(k==='p')pause();if(k==='r')reset()});
@@ -77,9 +80,7 @@ const acceleration=forward.multiplyScalar(thrustN/TRAINER_AIRCRAFT.massKg)
   .add(new THREE.Vector3(...aero.lift))
   .add(new THREE.Vector3(...aero.drag));
 acceleration.y-=9.80665;
-s.yaw+=(Math.sin(s.roll)*Math.min(1.8,aero.airspeed/45)*.75+s.rudder*.32)*dt;
-s.roll=clamp(s.roll+(s.aileron*.75-s.roll*.10)*dt,-TRAINER_AIRCRAFT.maxBankRad,TRAINER_AIRCRAFT.maxBankRad);
-s.pitch=clamp(lerp(s.pitch,s.elevator*.28+s.trim*.13,dt*(aero.airspeed>12?1.05:.6)),-TRAINER_AIRCRAFT.maxPitchRad,TRAINER_AIRCRAFT.maxPitchRad);
+integrateAttitude(s,{aileron:s.aileron,elevator:clamp(s.elevator+s.trim*.35,-1,1),rudder:s.rudder},aero.airspeed,dt,TRAINER_AIRCRAFT);
 if(aero.stallRatio>.01&&s.pos.y>3){s.pitch-=aero.stallRatio*dt*.22;s.vel.y-=aero.stallRatio*dt*4}
 s.vel.addScaledVector(acceleration,dt);
 if(s.onGround){const rolling=s.brake?3.8:.08;s.vel.x*=Math.max(0,1-dt*rolling);s.vel.z*=Math.max(0,1-dt*rolling)}
@@ -96,6 +97,7 @@ if(s.camera==='cockpit'){camera.position.copy(plane.position).add(new THREE.Vect
 else if(s.camera==='tower'){camera.position.lerp(new THREE.Vector3(180,110,260),dt*.8);camera.lookAt(plane.position)}
 else{chase.copy(plane.position).add(new THREE.Vector3(0,8,-24).applyAxisAngle(new THREE.Vector3(0,1,0),s.yaw));camera.position.lerp(chase,Math.min(1,dt*3));look.copy(plane.position).add(new THREE.Vector3(0,1,12).applyAxisAngle(new THREE.Vector3(0,1,0),s.yaw));camera.lookAt(look)}}
 function hud(){let speed=(s.airSpeed??s.vel.length())/KNOT,groundSpeed=s.vel.length()/KNOT,hdg=Math.round((s.yaw/DEG+360)%360);$('speed').textContent=Math.round(speed);$('alt').textContent=Math.round(s.pos.y*FT)+' ft';$('vsi').textContent=Math.round(s.vs)+' fpm';$('hdg').textContent=String(hdg).padStart(3,'0')+'°';$('gs').textContent=Math.round(groundSpeed)+' kt';$('pitch').textContent=(s.pitch/DEG).toFixed(1)+'°';$('bank').textContent=(s.roll/DEG).toFixed(1)+'°';$('aoa').textContent=(s.aero.aoa/DEG).toFixed(1)+'°';$('slip').textContent=(s.aero.sideslip/DEG).toFixed(1)+'°';$('load').textContent=(s.aero.loadFactor||0).toFixed(2)+' G';$('rpm').textContent=Math.round(s.rpm);$('fuel').textContent=Math.round(s.fuel*100)+'%';$('temp').textContent=Math.round(s.temp)+'°C';$('engineState').textContent=s.engine?'运行中':'关闭';$('flightState').textContent=s.onGround?'地面 / TAXI':'空中 / AIRBORNE';$('compass').textContent=String(hdg).padStart(3,'0')+'°';$('clock').textContent='SIM '+new Date().toLocaleTimeString('zh-CN');$('hint').textContent=s.stallWarning?'失速警告：降低迎角并恢复空速':s.autopilot?'自动驾驶：'+(s.targetAltitude)+' ft / '+String(Math.round(s.targetHeading)).padStart(3,'0')+'°':s.onGround?'地面：启动发动机、释放刹车并逐渐增加油门':'空中：保持空速，协调转弯并注意失速';
+cockpit.update({airspeed:s.airSpeed??0,altitude:s.pos.y*FT,vs:s.vs,heading:s.yaw,pitch:s.pitch,roll:s.roll});
 const h=document.querySelector('.horizon');h.style.transform='rotate('+(-s.roll/DEG)+'deg) translateY('+(s.pitch*90)+'px')}
 function frame(now){requestAnimationFrame(frame);let dt=Math.min(.04,(now-last)/1000||0);last=now;if(!s.paused){physics(dt);update3D(dt);hud()}renderer.render(scene,camera)}requestAnimationFrame(frame);
 addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(devicePixelRatio,1.7))});sync();toast('欢迎来到 SKYBOUND · 按 H 查看操作指南');
