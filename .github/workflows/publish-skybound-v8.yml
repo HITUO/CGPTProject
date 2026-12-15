@@ -1,0 +1,57 @@
+name: Publish SKYBOUND 8.0.0
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - .github/workflows/publish-skybound-v8.yml
+      - main.js
+      - index.html
+      - style.css
+      - README.md
+      - RELEASE_NOTES_v8.0.0.md
+      - src/*.js
+
+permissions:
+  contents: write
+
+jobs:
+  validate-and-release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out release source
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Validate JavaScript syntax
+        run: |
+          node --input-type=module --check < main.js
+          for file in src/*.js; do
+            node --input-type=module --check < "$file"
+          done
+      - name: Validate SKYBOUND 8.0 modes
+        run: |
+          node --input-type=module <<'NODE'
+          import fs from 'node:fs';
+          const html = fs.readFileSync('index.html', 'utf8');
+          const js = fs.readFileSync('main.js', 'utf8');
+          if (!html.includes('id="flightMode"') || !html.includes('id="modeStatus"')) throw new Error('Missing flight mode UI');
+          for (const mode of ['free','training','timeTrial','crosswind','instrument','engineOut','aerobatics','precision']) {
+            if (!js.includes(mode + ':')) throw new Error('Missing mode: ' + mode);
+          }
+          for (const hook of ['setFlightMode','tickFlightMode','modeState.engineOut']) {
+            if (!js.includes(hook)) throw new Error('Missing mode integration: ' + hook);
+          }
+          console.log('SKYBOUND 8.0: eight mode definitions and UI hooks OK');
+          NODE
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v8.0.0
+          target_commitish: ${{ github.sha }}
+          name: SKYBOUND 8.0.0
+          body_path: RELEASE_NOTES_v8.0.0.md
+          draft: false
+          prerelease: false
