@@ -37,11 +37,11 @@ jobs:
           import fs from 'node:fs';
           const html = fs.readFileSync('index.html', 'utf8');
           const js = fs.readFileSync('main.js', 'utf8');
-          for (const id of ['recordFlight','replayFlight','replaySeek','exportFlight','recStatus']) {
+          for (const id of ['recordFlight','replayFlight','replaySeek','exportFlight','recStatus','aircraftSelect','aircraftName']) {
             if (!html.includes('id="' + id + '"')) throw new Error('Missing HTML element: ' + id);
             if (!js.includes(id)) throw new Error('Missing JavaScript integration: ' + id);
           }
-          for (const feature of ['captureFlight','updateReplay','exportFlightCSV','recorder.records']) {
+          for (const feature of ['captureFlight','updateReplay','exportFlightCSV','recorder.records','aircraftPresets','selectAircraft']) {
             if (!js.includes(feature)) throw new Error('Missing feature integration: ' + feature);
           }
           console.log('SKYBOUND 7.0 recorder interface and feature hooks OK');
