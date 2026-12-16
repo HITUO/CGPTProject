@@ -30,7 +30,14 @@ jobs:
           for(const mode of ['trainingAcademy','academyExam','dynamicWeather','airCombat','intercept','combatSurvival','stallRecovery','systemFailure']) if(!j.includes(mode+':')) throw Error('Missing retained mode '+mode);
           console.log('SKYBOUND 23.0 checks passed');
           NODE
+      - name: Check whether release already exists
+        id: release_check
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh release view v23.0.0 >/dev/null 2>&1; then echo "exists=true" >> "$GITHUB_OUTPUT"; else echo "exists=false" >> "$GITHUB_OUTPUT"; fi
       - name: Publish release
+        if: steps.release_check.outputs.exists == 'false'
         uses: softprops/action-gh-release@v2
         with:
           tag_name: v23.0.0
