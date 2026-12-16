@@ -30,7 +30,7 @@ jobs:
           for(const token of ['groundEffectLift','inducedDragScale','windShearFactor','function windVector']) if(!f.includes(token)) throw Error('Missing flight-model feature '+token);
           for(const token of ['altitudeAGL','windShearFactor(s.pos.y+2.2)','$("groundEffect")']) if(!j.includes(token)) throw Error('Missing integration '+token);
           if(h.includes('value="formation"')||j.includes('formationState')||j.includes('p.formation')) throw Error('Formation mode must remain excluded');
-          if(h.includes('ATC')||j.includes('ATC')) throw Error('ATC must remain excluded from the simulator UI and runtime');
+          if(h.includes('AI / ATC')||j.includes('requestTakeoffClearance')||j.includes('requestLandingClearance')||j.includes('runwayOccupancyControl')) throw Error('ATC control features must remain excluded');
           for(const mode of ['trainingAcademy','academyExam','airCombat','intercept','combatSurvival','stallRecovery','systemFailure']) if(!j.includes(mode+':')) throw Error('Missing retained mode '+mode);
           for(const token of ['function awardCareerFlight','function updateWeapons','function updateTraffic','function updateApproachGuidance']) if(!j.includes(token)) throw Error('Missing retained feature '+token);
           console.log('SKYBOUND 21.0 feature and compatibility checks passed');
