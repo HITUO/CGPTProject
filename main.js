@@ -88,6 +88,71 @@ const propeller=new THREE.Group();plane.add(propeller);propeller.position.z=6.7;
 const wheels=[];for(let x of [-2.3,2.3]){part(new THREE.CylinderGeometry(.08,.1,1.3,8),metal,plane,x,-.8,1.1);let w=part(new THREE.CylinderGeometry(.48,.48,.22,16),rubber,plane,x,-1.35,1.1);w.rotation.z=Math.PI/2;wheels.push(w)}
 const tailWheel=part(new THREE.CylinderGeometry(.22,.22,.13,12),rubber,plane,0,-.75,-5.7);tailWheel.rotation.z=Math.PI/2;
 const lamp=new THREE.SpotLight(0xffedc8,0,260,Math.PI/7,.5,1);plane.add(lamp);lamp.position.set(0,-.1,5.8);lamp.target.position.set(0,-2,80);plane.add(lamp.target);
+
+ // SKYBOUND 11.0: AI traffic follows scheduled circuits with separated altitude bands.
+ const trafficAircraft=[];
+ const trafficRoutes=[
+  {call:"SB201",type:"教练机",color:0xe7e9e5,accent:0x27718d,speed:58,phase:.02,points:[[0,3,-650],[0,3,360],[0,18,820],[110,105,1080],[620,185,980],[920,185,240],[780,185,-570],[260,95,-1040],[0,18,-1000]]},
+  {call:"SB342",type:"通用机",color:0xd9e2e7,accent:0xc0783d,speed:72,phase:.39,points:[[1150,560,-1450],[1750,590,-600],[1700,610,650],[950,580,1450],[250,560,700],[350,550,-650]]},
+  {call:"SB118",type:"轻型机",color:0xe8e2c9,accent:0x4e9b82,speed:51,phase:.68,points:[[-650,265,-900],[-1150,280,-450],[-1250,265,450],[-700,245,1050],[-180,235,650],[-160,250,-400]]}
+ ];
+ function makeTrafficAircraft(spec){
+  const group=new THREE.Group(),bodyMat=material(spec.color,.48,.16),accentMat=material(spec.accent,.4,.2),glassMat=material(0x294c5d,.25,.45),darkMat=material(0x202a31,.65);
+  const add=(geo,mat,x,y,z,rx=0,ry=0,rz=0)=>{const mesh=new THREE.Mesh(geo,mat);mesh.position.set(x,y,z);mesh.rotation.set(rx,ry,rz);mesh.castShadow=true;mesh.receiveShadow=true;group.add(mesh);return mesh};
+  add(new THREE.CylinderGeometry(.48,.58,9.4,12),bodyMat,0,0,0,Math.PI/2);
+  add(new THREE.ConeGeometry(.48,1.9,12),accentMat,0,0,5.45,Math.PI/2);
+  add(new THREE.BoxGeometry(11,.16,2.2),bodyMat,0,.12,-.2);
+  add(new THREE.BoxGeometry(3.2,.14,1.2),accentMat,0,.35,-4.6);
+  add(new THREE.BoxGeometry(.16,1.1,1.7),bodyMat,0,.75,-4.6);
+  add(new THREE.BoxGeometry(1.35,1.05,1.8),glassMat,0,.62,1.35);
+  const prop=new THREE.Group();group.add(prop);prop.position.z=6.2;
+  const blade=new THREE.Mesh(new THREE.BoxGeometry(.12,2.6,.13),darkMat);prop.add(blade);
+  const hub=new THREE.Mesh(new THREE.SphereGeometry(.2,8,6),accentMat);prop.add(hub);
+  const red=add(new THREE.SphereGeometry(.2,8,6),new THREE.MeshBasicMaterial({color:0xff3344}),-5.7,.1,-.2);
+  const green=add(new THREE.SphereGeometry(.2,8,6),new THREE.MeshBasicMaterial({color:0x36ff9a}),5.7,.1,-.2);
+  const beacon=add(new THREE.SphereGeometry(.22,8,6),new THREE.MeshBasicMaterial({color:0xff493d}),0,.85,-.6);
+  scene.add(group);
+  const curve=new THREE.CatmullRomCurve3(spec.points.map(p=>new THREE.Vector3(p[0],p[1],p[2])),true,'catmullrom',.42);
+  return {...spec,group,curve,length:curve.getLength(),progress:spec.phase,prop,red,green,beacon,phaseText:"巡航"};
+ }
+ trafficRoutes.forEach(spec=>trafficAircraft.push(makeTrafficAircraft(spec)));
+ let trafficWarningCooldown=0,trafficUiClock=0;
+ function updateTraffic(dt){
+  trafficWarningCooldown=Math.max(0,trafficWarningCooldown-dt);
+  let nearest=Infinity,nearestVertical=Infinity,nearestCall="";
+  for(const ac of trafficAircraft){
+   const current=ac.curve.getPointAt(ac.progress);
+   const taxiBlend=clamp((current.y-4)/38,0,1);
+   const groundspeed=lerp(7.5,ac.speed,taxiBlend);
+   ac.progress=(ac.progress+groundspeed*dt/ac.length)%1;
+   const point=ac.curve.getPointAt(ac.progress),tangent=ac.curve.getTangentAt(ac.progress).normalize();
+   const before=ac.curve.getTangentAt((ac.progress-.002+1)%1),after=ac.curve.getTangentAt((ac.progress+.002)%1);
+   const yaw=Math.atan2(tangent.x,tangent.z);
+   const yawDelta=Math.atan2(Math.sin(Math.atan2(after.x,after.z)-Math.atan2(before.x,before.z)),Math.cos(Math.atan2(after.x,after.z)-Math.atan2(before.x,before.z)));
+   const bank=clamp(yawDelta*groundspeed*2.4,-.38,.38);
+   ac.group.position.copy(point);
+   ac.group.rotation.order='YXZ';
+   ac.group.rotation.set(-Math.atan2(tangent.y,Math.hypot(tangent.x,tangent.z)),yaw,-bank);
+   ac.prop.rotation.z+=dt*groundspeed*2.8;
+   const blink=Math.sin(performance.now()*.006+ac.progress*12)>-.15;
+   ac.red.visible=blink;ac.green.visible=blink;ac.beacon.visible=blink;
+   ac.phaseText=point.y<8?"地面滑行":point.y<75?"起飞 / 进近":point.y<330?"机场航线":"区域巡航";
+   const dx=point.x-s.pos.x,dz=point.z-s.pos.z,dy=point.y-s.pos.y,horizontal=Math.hypot(dx,dz);
+   if(horizontal<nearest){nearest=horizontal;nearestVertical=Math.abs(dy);nearestCall=ac.call}
+  }
+  trafficUiClock-=dt;
+  if(trafficUiClock<=0){
+   trafficUiClock=.5;
+   const list=$("trafficList");
+   if(list)list.textContent=trafficAircraft.map(a=>a.call+"  "+a.type+" · "+a.phaseText).join("\n");
+   $("trafficNearest").textContent=(nearest===Infinity?"—":(nearest/1852).toFixed(1)+" NM")+" · "+nearestCall;
+  }
+  if(trafficWarningCooldown<=0&&nearest<950&&nearestVertical<150){
+   trafficWarningCooldown=16;
+   toast("空域交通提示："+nearestCall+" 接近，水平距 "+Math.round(nearest)+" m");
+  }
+ }
+
 const s={pos:new THREE.Vector3(),vel:new THREE.Vector3(),yaw:0,pitch:0,roll:0,p:0,q:0,r:0,throttle:0,mixture:1,prop:1,trim:0,aileron:0,elevator:0,rudder:0,flaps:0,gear:true,brake:true,engine:false,paused:false,light:false,fuel:1,temp:20,rpm:0,wind:0,windDirection:0,gust:0,autopilot:false,targetHeading:0,targetAltitude:1000,aero:{airspeed:0,aoa:0,sideslip:0,loadFactor:1,stallWarning:false},camera:'chase',assist:'easy',onGround:true,vs:0};
 const missions={
  free:{name:"自由飞行",checkpoints:[],description:"自由探索，不设任务限制。"},
@@ -376,11 +441,12 @@ function drawNavMap(){
  ctx.strokeStyle="#d8d8c9";ctx.lineWidth=8;ctx.beginPath();ctx.moveTo(cx,cy-78);ctx.lineTo(cx,cy+78);ctx.stroke();
  ctx.strokeStyle="#6e8490";ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(cx+7,cy-35);ctx.lineTo(cx+20,cy-35);ctx.lineTo(cx+20,cy+35);ctx.stroke();
  const m=currentMission();m.checkpoints.forEach((p,i)=>{const x=cx+p.x*scale,y=cy+p.z*scale;ctx.beginPath();ctx.arc(x,y,4,0,Math.PI*2);ctx.fillStyle=i<missionState.index?"#6caa8d":"#75e8d7";ctx.fill()});
- const px=cx+s.pos.x*scale,py=cy+s.pos.z*scale;ctx.save();ctx.translate(px,py);ctx.rotate(Math.PI-s.yaw);ctx.fillStyle="#fff4b0";ctx.beginPath();ctx.moveTo(0,9);ctx.lineTo(-5,-6);ctx.lineTo(0,-3);ctx.lineTo(5,-6);ctx.closePath();ctx.fill();ctx.restore();
+ trafficAircraft.forEach(ac=>{const p=ac.group.position,x=cx+p.x*scale,y=cy+p.z*scale;if(x<0||x>w||y<0||y>h)return;ctx.save();ctx.translate(x,y);ctx.rotate(Math.PI-ac.group.rotation.y);ctx.fillStyle='#6ed6ff';ctx.beginPath();ctx.moveTo(0,5);ctx.lineTo(-3,-4);ctx.lineTo(0,-2);ctx.lineTo(3,-4);ctx.closePath();ctx.fill();ctx.restore()});
+  const px=cx+s.pos.x*scale,py=cy+s.pos.z*scale;ctx.save();ctx.translate(px,py);ctx.rotate(Math.PI-s.yaw);ctx.fillStyle="#fff4b0";ctx.beginPath();ctx.moveTo(0,9);ctx.lineTo(-5,-6);ctx.lineTo(0,-3);ctx.lineTo(5,-6);ctx.closePath();ctx.fill();ctx.restore();
  ctx.fillStyle="#9cb6c6";ctx.font="9px monospace";ctx.fillText("N",cx-3,12);ctx.fillText("S",cx-3,h-6);
 }
 function hud(){refreshMissionUI();drawNavMap();let speed=(s.airSpeed??s.vel.length())/KNOT,groundSpeed=s.vel.length()/KNOT,hdg=Math.round((s.yaw/DEG+360)%360);$('speed').textContent=Math.round(speed);$('alt').textContent=Math.round(s.pos.y*FT)+' ft';$('vsi').textContent=Math.round(s.vs)+' fpm';$('hdg').textContent=String(hdg).padStart(3,'0')+'°';$('gs').textContent=Math.round(groundSpeed)+' kt';$('pitch').textContent=(s.pitch/DEG).toFixed(1)+'°';$('bank').textContent=(s.roll/DEG).toFixed(1)+'°';$('aoa').textContent=(s.aero.aoa/DEG).toFixed(1)+'°';$('slip').textContent=(s.aero.sideslip/DEG).toFixed(1)+'°';$('load').textContent=(s.aero.loadFactor||0).toFixed(2)+' G';$('rpm').textContent=Math.round(s.rpm);$('fuel').textContent=Math.round(s.fuel*100)+'%';$('temp').textContent=Math.round(s.temp)+'°C';$('engineState').textContent=s.engine?'运行中':'关闭';$('flightState').textContent=s.onGround?'地面 / TAXI':'空中 / AIRBORNE';$('compass').textContent=String(hdg).padStart(3,'0')+'°';$('clock').textContent='SIM '+new Date().toLocaleTimeString('zh-CN');$('hint').textContent=$("tutorialToggle").dataset.on==="1"?"教学："+(s.onGround?(s.engine?(s.brake?"释放刹车并逐渐推油门":"继续增加油门准备起飞"):"按 I 启动发动机"):"保持姿态，完成航点并练习平稳着陆"):s.stallWarning?'失速警告：降低迎角并恢复空速':s.autopilot?'自动驾驶：'+(s.targetAltitude)+' ft / '+String(Math.round(s.targetHeading)).padStart(3,'0')+'°':s.onGround?'地面：启动发动机、释放刹车并逐渐增加油门':'空中：保持空速，协调转弯并注意失速';
 cockpit.update({airspeed:s.airSpeed??0,altitude:s.pos.y*FT,vs:s.vs,heading:s.yaw,pitch:s.pitch,roll:s.roll});
 const h=document.querySelector('.horizon');h.style.transform='rotate('+(-s.roll/DEG)+'deg) translateY('+(s.pitch*90)+'px)';}
-function frame(now){requestAnimationFrame(frame);let dt=Math.min(.04,(now-last)/1000||0);last=now;if(!s.paused){if(replay.active)updateReplay(dt);else{physics(dt);tickFlightMode(dt);if(recorder.recording)captureFlight(dt)}environment.autoTime+=dt;applyDaylight(environment.autoTime);if(rain.visible){rain.position.set(s.pos.x,0,s.pos.z);const a=rainGeo.attributes.position;for(let i=0;i<rainCount;i++){let y=a.array[i*3+1]-dt*210;if(y<0){y=220+Math.random()*60;a.array[i*3]=(Math.random()-.5)*360;a.array[i*3+2]=(Math.random()-.5)*360}a.array[i*3+1]=y}a.needsUpdate=true}update3D(dt);hud()}renderer.render(scene,camera)}requestAnimationFrame(frame);
-addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(devicePixelRatio,1.7))});sync();setFlightMode('free');toast('欢迎来到 SKYBOUND 8.0 · 按 H 查看操作指南');
+function frame(now){requestAnimationFrame(frame);let dt=Math.min(.04,(now-last)/1000||0);last=now;if(!s.paused){if(replay.active)updateReplay(dt);else{physics(dt);tickFlightMode(dt);if(recorder.recording)captureFlight(dt)}environment.autoTime+=dt;applyDaylight(environment.autoTime);if(rain.visible){rain.position.set(s.pos.x,0,s.pos.z);const a=rainGeo.attributes.position;for(let i=0;i<rainCount;i++){let y=a.array[i*3+1]-dt*210;if(y<0){y=220+Math.random()*60;a.array[i*3]=(Math.random()-.5)*360;a.array[i*3+2]=(Math.random()-.5)*360}a.array[i*3+1]=y}a.needsUpdate=true}updateTraffic(dt);update3D(dt);hud()}renderer.render(scene,camera)}requestAnimationFrame(frame);
+addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(devicePixelRatio,1.7))});sync();setFlightMode('free');toast('欢迎来到 SKYBOUND 11.0 · 空域交通已启用 · 按 H 查看操作指南');
