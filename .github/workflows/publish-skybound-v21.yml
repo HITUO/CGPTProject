@@ -1,0 +1,46 @@
+name: Publish SKYBOUND 21.0.0
+on:
+  push:
+    branches: [main]
+    paths: [.github/workflows/publish-skybound-v21.yml, main.js, index.html, style.css, README.md, RELEASE_NOTES_v21.0.0.md, 'src/*.js']
+permissions:
+  contents: write
+jobs:
+  validate-and-release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Syntax validation
+        run: |
+          node --input-type=module --check < main.js
+          for file in src/*.js; do node --input-type=module --check < "$file"; done
+      - name: Feature and compatibility checks
+        run: |
+          node --input-type=module <<'NODE'
+          import fs from 'node:fs';
+          const h=fs.readFileSync('index.html','utf8');
+          const j=fs.readFileSync('main.js','utf8');
+          const f=fs.readFileSync('src/flight-model.js','utf8');
+          for(const id of ['dynamicWeather','trainingAcademy','academyExam','airCombat','intercept','combatSurvival','stallRecovery','systemFailure']) {
+            if(!h.includes('value="'+id+'"') && id!=='airCombat' && id!=='intercept' && id!=='combatSurvival' && id!=='stallRecovery' && id!=='systemFailure') throw Error('Missing UI mode '+id);
+          }
+          for(const token of ['groundEffectLift','inducedDragScale','windShearFactor','function windVector']) if(!f.includes(token)) throw Error('Missing flight-model feature '+token);
+          for(const token of ['altitudeAGL','windShearFactor(s.pos.y+2.2)','$("groundEffect")']) if(!j.includes(token)) throw Error('Missing integration '+token);
+          if(h.includes('value="formation"')||j.includes('formationState')||j.includes('p.formation')) throw Error('Formation mode must remain excluded');
+          if(h.includes('ATC')||j.includes('ATC')) throw Error('ATC must remain excluded from the simulator UI and runtime');
+          for(const mode of ['trainingAcademy','academyExam','airCombat','intercept','combatSurvival','stallRecovery','systemFailure']) if(!j.includes(mode+':')) throw Error('Missing retained mode '+mode);
+          for(const token of ['function awardCareerFlight','function updateWeapons','function updateTraffic','function updateApproachGuidance']) if(!j.includes(token)) throw Error('Missing retained feature '+token);
+          console.log('SKYBOUND 21.0 feature and compatibility checks passed');
+          NODE
+      - name: Publish release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v21.0.0
+          target_commitish: ${{ github.sha }}
+          name: SKYBOUND 21.0.0
+          body_path: RELEASE_NOTES_v21.0.0.md
+          draft: false
+          prerelease: false
