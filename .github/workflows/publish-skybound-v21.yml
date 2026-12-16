@@ -28,7 +28,7 @@ jobs:
             if(!h.includes('value="'+id+'"') && id!=='airCombat' && id!=='intercept' && id!=='combatSurvival' && id!=='stallRecovery' && id!=='systemFailure') throw Error('Missing UI mode '+id);
           }
           for(const token of ['groundEffectLift','inducedDragScale','windShearFactor','function windVector']) if(!f.includes(token)) throw Error('Missing flight-model feature '+token);
-          for(const token of ['altitudeAGL','windShearFactor(s.pos.y+2.2)','groundEffect']. if(!j.includes(token)) throw Error('Missing integration '+token);
+          for(const token of ['altitudeAGL','windShearFactor(s.pos.y+2.2)','groundEffect']) if(!j.includes(token)) throw Error('Missing integration '+token);
           if(h.includes('value="formation"')||j.includes('formationState')||j.includes('p.formation')) throw Error('Formation mode must remain excluded');
           if(h.includes('AI / ATC')||j.includes('requestTakeoffClearance')||j.includes('requestLandingClearance')||j.includes('runwayOccupancyControl')) throw Error('ATC control features must remain excluded');
           for(const mode of ['trainingAcademy','academyExam','airCombat','intercept','combatSurvival','stallRecovery','systemFailure']) if(!j.includes(mode+':')) throw Error('Missing retained mode '+mode);
