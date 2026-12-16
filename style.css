@@ -116,3 +116,6 @@
 
 /* SKYBOUND 23.0: waypoint navigation guidance */
 .nav-guidance-card{margin:9px 0 12px;padding:9px;border:1px solid #64cbd477;border-radius:6px;background:linear-gradient(145deg,#102c3a,#0b1d29)}.nav-guidance-head{display:flex;justify-content:space-between;align-items:center;color:#dff7ff;font-size:9px;margin-bottom:6px}.nav-guidance-head small{font:8px 'DM Mono';color:var(--cyan)}.nav-guidance-card>strong{display:block;color:#8ce5c0;font:11px 'DM Mono';margin:5px 0 8px}.nav-guidance-grid{display:grid;grid-template-columns:1fr 1fr;gap:7px}.nav-guidance-grid label{display:block;color:#8faebe;font:8px 'DM Mono';margin-bottom:3px}.nav-guidance-grid b{color:#effaff;font:11px 'DM Mono'}.nav-guidance-card>small{display:block;color:#809aaa;font-size:7px;line-height:1.5;margin-top:7px}
+
+/* SKYBOUND 24.0: flight recorder analysis summary */
+.recorder-stats{display:grid;grid-template-columns:1fr 1fr;gap:7px;margin-top:9px;padding:8px;background:#071a25;border:1px solid #4d849555;border-radius:5px}.recorder-stats div{display:flex;flex-direction:column;gap:3px}.recorder-stats label{font:8px 'DM Mono';color:#8faebe}.recorder-stats b{font:11px 'DM Mono';color:#eaf8ff}
