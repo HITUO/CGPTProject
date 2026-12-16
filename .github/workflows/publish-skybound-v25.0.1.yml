@@ -1,0 +1,53 @@
+name: Publish SKYBOUND 25.0.1 audit fix
+on:
+  push:
+    branches: [main]
+    paths:
+      - .github/workflows/publish-skybound-v25.0.1.yml
+      - RELEASE_NOTES_v25.0.1.md
+permissions:
+  contents: write
+jobs:
+  validate-and-release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Syntax validation
+        run: |
+          node --input-type=module --check < main.js
+          for file in src/*.js; do node --input-type=module --check < "$file"; done
+      - name: Regression validation
+        run: |
+          node --input-type=module <<'NODE'
+          import fs from 'node:fs';
+          const h=fs.readFileSync('index.html','utf8'),j=fs.readFileSync('main.js','utf8'),c=fs.readFileSync('style.css','utf8');
+          for(const id of ['navTargetName','navTargetDistance','navTargetBearing','navTargetDelta','navTargetEta','recStatDuration','recStatDistance','recStatSpeed','recStatAltitude','recStatLoad','recStatDescent','runwayCrosswind','runwayAxisWind','windAssessment']) if(!h.includes('id="'+id+'"')) throw Error('Missing UI '+id);
+          for(const token of ['Math.atan2(dx,dz)','groundSpeed=Math.hypot(s.vel.x,s.vel.z)','etaSeconds<60','environment.autoTime,altitudeAGL','environment.autoTime,Math.max(0,s.pos.y+2.2)','load:s.aero.loadFactor','sideslip:s.aero.sideslip']) if(!j.includes(token)) throw Error('Missing audited logic '+token);
+          const stop=j.slice(j.indexOf('function stopRecording()'),j.indexOf('function startRecording()'));
+          if(!stop.includes('refreshRecorderStats()')) throw Error('Missing final recorder refresh');
+          for(const token of ['.nav-guidance-card','.recorder-stats','.wind-guidance']) if(!c.includes(token)) throw Error('Missing style '+token);
+          for(const mode of ['trainingAcademy','academyExam','dynamicWeather','airCombat','intercept','combatSurvival','stallRecovery','systemFailure']) if(!j.includes(mode+':')) throw Error('Missing retained mode '+mode);
+          if(h.includes('value="formation"')||j.includes('formationState')||j.includes('p.formation')) throw Error('Formation must remain excluded');
+          if(j.includes('requestTakeoffClearance')||j.includes('requestLandingClearance')||j.includes('runwayOccupancyControl')) throw Error('ATC must remain excluded');
+          for(const hook of ["addEventListener('keydown'","addEventListener('keyup'","addEventListener('pointerdown'","addEventListener('pointermove'","addEventListener('pointerup'"]) if(!j.includes(hook)) throw Error('Missing input hook '+hook);
+          console.log('SKYBOUND 25.0.1 regression checks passed');
+          NODE
+      - name: Check existing release
+        id: release_check
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh release view v25.0.1 >/dev/null 2>&1; then echo "exists=true" >> "$GITHUB_OUTPUT"; else echo "exists=false" >> "$GITHUB_OUTPUT"; fi
+      - name: Publish release
+        if: steps.release_check.outputs.exists == 'false'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v25.0.1
+          target_commitish: ${{ github.sha }}
+          name: SKYBOUND 25.0.1 — 审查修正版
+          body_path: RELEASE_NOTES_v25.0.1.md
+          draft: false
+          prerelease: false
