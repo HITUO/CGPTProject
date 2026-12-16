@@ -1,0 +1,39 @@
+name: Publish SKYBOUND 19.0.0
+on:
+  push:
+    branches: [main]
+    paths: [.github/workflows/publish-skybound-v19.yml, main.js, index.html, style.css, README.md, RELEASE_NOTES_v19.0.0.md, 'src/*.js']
+permissions:
+  contents: write
+jobs:
+  validate-and-release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Syntax validation
+        run: |
+          node --input-type=module --check < main.js
+          for file in src/*.js; do node --input-type=module --check < "$file"; done
+      - name: Flight exam and compatibility checks
+        run: |
+          node --input-type=module <<'NODE'
+          import fs from 'node:fs';
+          const h=fs.readFileSync('index.html','utf8'),j=fs.readFileSync('main.js','utf8');
+          for(const id of ['academyCard','instructorScore','instructorFeedback','instructorGrade']) if(!h.includes('id="'+id+'"')) throw Error('Missing training UI '+id);
+          for(const t of ['academyExam:{name:"飞行执照考核"','function updateTrainingAcademy','flightModes[modeState.id]?.exam','初级飞行执照','instructorPlane.visible=!!flightModes[modeState.id]?.academy']) if(!j.includes(t)) throw Error('Missing exam feature '+t);
+          for(const mode of ['trainingAcademy','academyExam','airCombat','intercept','combatSurvival','stallRecovery','systemFailure']) if(!h.includes('value="'+mode+'"')||!j.includes(mode+':')) throw Error('Missing mode '+mode);
+          for(const t of ['function awardCareerFlight','function updateWeapons','function updateTraffic','function updateApproachGuidance']) if(!j.includes(t)) throw Error('Missing retained feature '+t);
+          console.log('SKYBOUND 19.0 flight exam and compatibility checks passed');
+          NODE
+      - name: Publish release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v19.0.0
+          target_commitish: ${{ github.sha }}
+          name: SKYBOUND 19.0.0
+          body_path: RELEASE_NOTES_v19.0.0.md
+          draft: false
+          prerelease: false
