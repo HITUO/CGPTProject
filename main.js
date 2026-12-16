@@ -7,7 +7,7 @@ const $=id=>document.getElementById(id), clamp=(x,a,b)=>Math.max(a,Math.min(b,x)
 const DEG=Math.PI/180,KNOT=.514444,FT=3.28084;
 let activeAircraft={...TRAINER_AIRCRAFT};
 const aircraftPresets={trainer:{label:'基础教练机',mass:1050,wing:16.2,thrust:2400,stall:25,bank:55},sport:{label:'轻型运动机',mass:760,wing:12.8,thrust:1850,stall:22,bank:60},utility:{label:'通用运输机',mass:1450,wing:19.5,thrust:3200,stall:27,bank:48}};
-function selectAircraft(id){const p=aircraftPresets[id]||aircraftPresets.trainer;activeAircraft={...activeAircraft,id:'skybound-'+id,name:p.label,massKg:p.mass,wingAreaM2:p.wing,maxThrustN:p.thrust,stallSpeedMS:p.stall,maxBankRad:p.bank*DEG};s.fuel=1;s.vel.set(0,0,0);s.pos.set(0,0,0);s.onGround=true;s.engine=false;s.throttle=0;sync();$('aircraftName').textContent=p.label;toast('已切换机型：'+p.label+' · 飞行状态已重置')}
+function selectAircraft(id){if(typeof career!=="undefined"&&!career.ownedAircraft.includes(id)){toast("该机型尚未解锁：请在职业生涯中购买");$("aircraftSelect").value=career.ownedAircraft.includes("trainer")?"trainer":career.ownedAircraft[0];return}const p=aircraftPresets[id]||aircraftPresets.trainer;activeAircraft={...activeAircraft,id:'skybound-'+id,name:p.label,massKg:p.mass,wingAreaM2:p.wing,maxThrustN:p.thrust,stallSpeedMS:p.stall,maxBankRad:p.bank*DEG};s.fuel=1;s.vel.set(0,0,0);s.pos.set(0,0,0);s.onGround=true;s.engine=false;s.throttle=0;sync();$('aircraftName').textContent=p.label;toast('已切换机型：'+p.label+' · 飞行状态已重置')}
 const scene=new THREE.Scene();scene.background=new THREE.Color(0x9bc8dd);scene.fog=new THREE.Fog(0x9bc8dd,1800,8500);
 const camera=new THREE.PerspectiveCamera(62,innerWidth/innerHeight,.1,12000);
 const renderer=new THREE.WebGLRenderer({canvas:$('view'),antialias:true});renderer.setPixelRatio(Math.min(devicePixelRatio,1.7));renderer.setSize(innerWidth,innerHeight);renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.toneMapping=THREE.ACESFilmicToneMapping;
@@ -189,9 +189,58 @@ const modeState={id:"free",elapsed:0,remaining:0,active:true,finished:false,engi
 const systems={airframe:0,gear:0,engine:0,controls:0,engineFailed:false,overheatTime:0,overloadTime:0,repairCount:0};
 function damageSystem(key,amount,reason){systems[key]=clamp(systems[key]+amount,0,100);if(key==="engine"&&systems.engine>=88){systems.engineFailed=true;s.engine=false;s.throttle=0;s.rpm=0}if(reason)toast("系统损伤："+reason+"（"+Math.round(systems[key])+"%）")}
 function repairAircraft(){if(!s.onGround||s.vel.length()>1.8||Math.abs(s.pos.x)>230||Math.abs(s.pos.z)>820){toast("维修条件：请在机场附近停稳飞机");return}systems.airframe=systems.gear=systems.engine=systems.controls=0;systems.engineFailed=false;systems.overheatTime=systems.overloadTime=0;s.fuel=1;s.temp=25;s.engine=false;s.throttle=0;s.rpm=0;systems.repairCount++;sync();toast("检修完成：机体、起落架与发动机已修复，燃油已补充")}
+const CAREER_KEY="skybound-career-v1";
+const careerDefaults={level:1,xp:0,credits:500,flightSeconds:0,flights:0,landings:0,smoothLandings:0,bestScore:0,ownedAircraft:["trainer"],medals:[]};
+function loadCareer(){try{const saved=JSON.parse(localStorage.getItem(CAREER_KEY)||"null");return {...careerDefaults,...(saved||{}),ownedAircraft:Array.isArray(saved?.ownedAircraft)?saved.ownedAircraft:["trainer"],medals:Array.isArray(saved?.medals)?saved.medals:[]}}catch{return {...careerDefaults,ownedAircraft:["trainer"],medals:[]}}}
+const career=loadCareer();
+let careerSaveClock=0;
+function careerRank(level=career.level){return level>=7?"机长":level>=4?"商业飞行员":level>=2?"单飞飞行员":"见习飞行员"}
+function careerXpNeed(level=career.level){return 600+(level-1)*350}
+function saveCareer(){try{localStorage.setItem(CAREER_KEY,JSON.stringify(career))}catch{}}
+function renderCareer(){
+ const need=careerXpNeed(),pct=Math.min(100,career.xp/need*100);
+ $("careerRank").textContent=careerRank();$("careerLevel").textContent="LV."+career.level;
+ $("careerXp").textContent=career.xp+" / "+need+" XP";$("careerXpBar").style.width=pct+"%";
+ $("careerCredits").textContent=career.credits.toLocaleString("zh-CN")+" CR";
+ $("careerHours").textContent=(career.flightSeconds/3600).toFixed(1)+" h";
+ $("careerFlights").textContent=career.flights;$("careerLandings").textContent=career.landings;
+ $("careerMedals").textContent=career.medals.length;
+ const sport=career.ownedAircraft.includes("sport"),utility=career.ownedAircraft.includes("utility");
+ $("buySport").textContent=sport?"运动机 · 已拥有":"解锁运动机 · 1,500 CR";
+ $("buyUtility").textContent=utility?"通用机 · 已拥有":"解锁通用机 · 4,000 CR";
+ $("buySport").disabled=sport||career.level<2||career.credits<1500;
+ $("buyUtility").disabled=utility||career.level<4||career.credits<4000;
+ $("aircraftSelect").querySelector('option[value="sport"]').disabled=!sport;
+ $("aircraftSelect").querySelector('option[value="utility"]').disabled=!utility;
+}
+function awardCareerFlight(){
+ if(modeState.careerAwarded)return;
+ const success=missionState.completed||modeState.stallRecovered||(flightModes[modeState.id]?.bankGoal&&modeState.bankCount>=flightModes[modeState.id].bankGoal);
+ if(!success)return;
+ modeState.careerAwarded=true;
+ const score=Math.max(0,missionState.score||0),xp=120+Math.round(score*.18)+(score>=850?80:0),credits=180+Math.round(score*.32)+(score>=850?120:0);
+ career.flights++;career.xp+=xp;career.credits+=credits;
+ if(missionState.completed)career.landings++;
+ if(missionState.completed&&score>=850){career.smoothLandings++;if(!career.medals.includes("稳健着陆"))career.medals.push("稳健着陆")}
+ if(score>=950&&!career.medals.includes("完美进近"))career.medals.push("完美进近");
+ if(modeState.stallRecovered&&!career.medals.includes("失速恢复"))career.medals.push("失速恢复");
+ if(flightModes[modeState.id]?.bankGoal&&modeState.bankCount>=flightModes[modeState.id].bankGoal&&!career.medals.includes("特技飞行"))career.medals.push("特技飞行");
+ career.bestScore=Math.max(career.bestScore,score);
+ let levels=0;while(career.xp>=careerXpNeed()&&career.level<20){career.xp-=careerXpNeed();career.level++;levels++}
+ saveCareer();renderCareer();
+ toast("职业生涯结算：+"+xp+" XP · +"+credits+" CR"+(levels?" · 晋升 "+careerRank():""));
+}
+function buyCareerAircraft(id){
+ const prices={sport:{level:2,cost:1500},utility:{level:4,cost:4000}},item=prices[id];
+ if(!item||career.ownedAircraft.includes(id))return;
+ if(career.level<item.level||career.credits<item.cost){toast("尚未满足机型解锁条件");return}
+ career.credits-=item.cost;career.ownedAircraft.push(id);saveCareer();renderCareer();$("aircraftSelect").value=id;selectAircraft(id);toast("已购入："+aircraftPresets[id].label);
+}
+$("buySport").onclick=()=>buyCareerAircraft("sport");
+$("buyUtility").onclick=()=>buyCareerAircraft("utility");
 function setFlightMode(id){
  const p=flightModes[id]||flightModes.free;
- modeState.id=id;modeState.elapsed=0;modeState.remaining=p.time||0;modeState.active=true;modeState.finished=false;modeState.engineOut=!!p.engineOut;modeState.stallStable=0;modeState.stallRecovered=false;modeState.bankHold=0;modeState.bankCount=0;modeState.bankArmed=true;
+ modeState.id=id;modeState.elapsed=0;modeState.remaining=p.time||0;modeState.active=true;modeState.finished=false;modeState.engineOut=!!p.engineOut;modeState.stallStable=0;modeState.stallRecovered=false;modeState.careerAwarded=false;modeState.bankHold=0;modeState.bankCount=0;modeState.bankArmed=true;
  $("flightMode").value=id;
  setMission(p.mission);
  reset();
@@ -217,6 +266,7 @@ function setFlightMode(id){
 function tickFlightMode(dt){
  if(!modeState.active||modeState.finished)return;
  modeState.elapsed+=dt;
+ if(!s.onGround){career.flightSeconds+=dt;careerSaveClock+=dt;if(careerSaveClock>=5){careerSaveClock=0;saveCareer();renderCareer()}}
  const p=flightModes[modeState.id];
  if(p.systemFailure&&!modeState.failureTriggered&&modeState.elapsed>=28){modeState.failureTriggered=true;systems.engineFailed=true;damageSystem("engine",42,"发动机突发故障");s.engine=false;s.throttle=0;s.rpm=0;$("modeStatus").textContent="发动机故障！保持空速，规划返场";toast("发动机故障！立即管理空速与高度，返场着陆");}
  if(p.systemFailure&&modeState.failureTriggered&&missionState.completed){modeState.finished=true;modeState.active=false;$("modeStatus").textContent="故障返场成功 · 得分 "+missionState.score;}
@@ -245,6 +295,7 @@ function tickFlightMode(dt){
   if(modeState.remaining<=0&&!modeState.finished){modeState.active=false;modeState.finished=true;$("modeStatus").textContent="时间到 · 挑战失败";toast("时间到，本次挑战未完成")}
  }
  if(missionState.completed&&!modeState.finished){modeState.finished=true;modeState.active=false;$("modeStatus").textContent="任务完成 · 得分 "+missionState.score;toast(p.name+"：挑战完成！")}
+ if(modeState.finished)awardCareerFlight();
 }
 
 
@@ -327,7 +378,7 @@ function handleLanding(impactVy){
  let score=1000-(inside?0:450)-(aligned?0:220)-(speedOK?0:Math.min(220,Math.abs(speed-65)*5))-(sinkOK?0:Math.min(220,(sink-850)*.35));
  score=Math.max(0,Math.round(score));missionState.score=Math.max(missionState.score,score);
  missionState.lastLanding=inside&&aligned&&speedOK&&sinkOK?"着陆优秀 · "+score+" 分":"着陆评分 "+score+" 分 · "+(!inside?"偏离跑道":!aligned?"方向未对正":!speedOK?"速度不理想":"接地过重");
- if(missionState.airborne&&inside&&aligned&&speedOK&&sinkOK&&systems.gear<85&&systems.airframe<90&&(missionState.id==="landing"||((missionState.id==="circuit"||missionState.id==="custom")&&missionState.index>=currentMission().checkpoints.length)))missionState.completed=true;
+ if(missionState.airborne&&inside&&aligned&&speedOK&&sinkOK&&systems.gear<85&&systems.airframe<90&&(["landing","circuit","custom","waypointRace","lowLevel"].includes(missionState.id))&&missionState.index>=currentMission().checkpoints.length)missionState.completed=true;
  refreshMissionUI();toast(missionState.lastLanding);
 }
 function updateMission(){
@@ -516,4 +567,4 @@ function hud(){refreshMissionUI();drawNavMap();updateApproachGuidance();$("airfr
 cockpit.update({airspeed:s.airSpeed??0,altitude:s.pos.y*FT,vs:s.vs,heading:s.yaw,pitch:s.pitch,roll:s.roll});
 const h=document.querySelector('.horizon');h.style.transform='rotate('+(-s.roll/DEG)+'deg) translateY('+(s.pitch*90)+'px)';}
 function frame(now){requestAnimationFrame(frame);let dt=Math.min(.04,(now-last)/1000||0);last=now;if(!s.paused){if(replay.active)updateReplay(dt);else{physics(dt);tickFlightMode(dt);if(recorder.recording)captureFlight(dt)}environment.autoTime+=dt;applyDaylight(environment.autoTime);if(rain.visible){rain.position.set(s.pos.x,0,s.pos.z);const a=rainGeo.attributes.position;for(let i=0;i<rainCount;i++){let y=a.array[i*3+1]-dt*210;if(y<0){y=220+Math.random()*60;a.array[i*3]=(Math.random()-.5)*360;a.array[i*3+2]=(Math.random()-.5)*360}a.array[i*3+1]=y}a.needsUpdate=true}updateTraffic(dt);update3D(dt);hud()}renderer.render(scene,camera)}requestAnimationFrame(frame);
-addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(devicePixelRatio,1.7))});sync();setFlightMode('free');toast('欢迎来到 SKYBOUND 14.0 · 故障、损伤与应急返场系统已升级 · 按 H 查看操作指南');
+addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(devicePixelRatio,1.7))});sync();renderCareer();setFlightMode('free');toast('欢迎来到 SKYBOUND 15.0 · 飞行员职业生涯系统已上线 · 按 H 查看操作指南');
