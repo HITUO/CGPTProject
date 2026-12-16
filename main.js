@@ -356,17 +356,25 @@ function tickFlightMode(dt){
 
 
 // SKYBOUND 7.0: lightweight flight recorder and deterministic state playback.
-const recorder={records:[],recording:false,elapsed:0,lastCapture:0,distance:0,lastPosition:null,maxAltitude:0,maxSpeed:0};
+const recorder={records:[],recording:false,elapsed:0,lastCapture:0,distance:0,lastPosition:null,maxAltitude:0,maxSpeed:0,maxG:0,maxDescent:0};
 const replay={active:false,time:0,duration:0};
+function refreshRecorderStats(){
+ $("recStatDuration").textContent=recorder.elapsed.toFixed(1)+" s";
+ $("recStatDistance").textContent=(recorder.distance/1000).toFixed(2)+" km";
+ $("recStatSpeed").textContent=Math.round(recorder.maxSpeed)+" kt";
+ $("recStatAltitude").textContent=Math.round(recorder.maxAltitude).toLocaleString()+" ft";
+ $("recStatLoad").textContent=recorder.maxG.toFixed(2)+" G";
+ $("recStatDescent").textContent=Math.round(recorder.maxDescent)+" fpm";
+}
 function captureFlight(dt){
  recorder.elapsed+=dt;
  if(recorder.lastPosition)recorder.distance+=s.pos.distanceTo(recorder.lastPosition);
  recorder.lastPosition=s.pos.clone();
  recorder.maxAltitude=Math.max(recorder.maxAltitude,s.pos.y*FT);
- recorder.maxSpeed=Math.max(recorder.maxSpeed,(s.airSpeed??s.vel.length())/KNOT);
+ recorder.maxSpeed=Math.max(recorder.maxSpeed,(s.airSpeed??s.vel.length())/KNOT);\n recorder.maxG=Math.max(recorder.maxG,s.aero.loadFactor||0);recorder.maxDescent=Math.max(recorder.maxDescent,Math.max(0,-s.vs));
  if(recorder.elapsed-recorder.lastCapture<.2)return;
  recorder.lastCapture=recorder.elapsed;
- recorder.records.push({t:recorder.elapsed,x:s.pos.x,y:s.pos.y,z:s.pos.z,yaw:s.yaw,pitch:s.pitch,roll:s.roll,speed:(s.airSpeed??s.vel.length())/KNOT,alt:s.pos.y*FT,vs:s.vs,throttle:s.throttle,rpm:s.rpm,fuel:s.fuel,aoa:s.aero.aoa/DEG,bank:s.roll/DEG,heading:(s.yaw/DEG+360)%360});
+ recorder.records.push({t:recorder.elapsed,x:s.pos.x,y:s.pos.y,z:s.pos.z,yaw:s.yaw,pitch:s.pitch,roll:s.roll,speed:(s.airSpeed??s.vel.length())/KNOT,alt:s.pos.y*FT,vs:s.vs,throttle:s.throttle,rpm:s.rpm,fuel:s.fuel,aoa:s.aero.aoa/DEG,bank:s.roll/DEG,heading:(s.yaw/DEG+360)%360,load:s.aero.loadFactor||0,sideslip:s.aero.sideslip/DEG});
  if(recorder.records.length>1800)recorder.records.shift();
  const status=$("recStatus");if(status)status.textContent="录制中 · "+recorder.records.length+" 点";
 }
@@ -377,7 +385,7 @@ function stopRecording(){
 }
 function startRecording(){
  if(replay.active)stopReplay();
- recorder.records=[];recorder.elapsed=0;recorder.lastCapture=0;recorder.distance=0;recorder.lastPosition=s.pos.clone();recorder.maxAltitude=s.pos.y*FT;recorder.maxSpeed=0;recorder.recording=true;
+ recorder.records=[];recorder.elapsed=0;recorder.lastCapture=0;recorder.distance=0;recorder.lastPosition=s.pos.clone();recorder.maxAltitude=s.pos.y*FT;recorder.maxSpeed=0;recorder.maxG=0;recorder.maxDescent=0;recorder.recording=true;refreshRecorderStats();
  $("recordFlight").textContent="停止录制";$("recStatus").textContent="录制中 · 0 点";toast("飞行记录已开始");
 }
 function stopReplay(){
