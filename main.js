@@ -240,7 +240,7 @@ $("buySport").onclick=()=>buyCareerAircraft("sport");
 $("buyUtility").onclick=()=>buyCareerAircraft("utility");
 function setFlightMode(id){
  const p=flightModes[id]||flightModes.free;
- modeState.id=id;modeState.elapsed=0;modeState.remaining=p.time||0;modeState.active=true;modeState.finished=false;modeState.engineOut=!!p.engineOut;modeState.stallStable=0;modeState.stallRecovered=false;modeState.careerAwarded=false;modeState.bankHold=0;modeState.bankCount=0;modeState.bankArmed=true;
+ modeState.id=id;modeState.elapsed=0;modeState.remaining=p.time||0;modeState.active=true;modeState.finished=false;modeState.engineOut=!!p.engineOut;modeState.failureTriggered=false;modeState.stallStable=0;modeState.stallRecovered=false;modeState.careerAwarded=false;modeState.bankHold=0;modeState.bankCount=0;modeState.bankArmed=true;
  $("flightMode").value=id;
  setMission(p.mission);
  reset();
