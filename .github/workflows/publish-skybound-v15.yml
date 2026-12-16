@@ -1,0 +1,49 @@
+name: Publish SKYBOUND 15.0.0
+on:
+  push:
+    branches: [main]
+    paths:
+      - .github/workflows/publish-skybound-v15.yml
+      - main.js
+      - index.html
+      - style.css
+      - README.md
+      - RELEASE_NOTES_v15.0.0.md
+      - src/*.js
+permissions:
+  contents: write
+jobs:
+  validate-and-release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Syntax validation
+        run: |
+          node --input-type=module --check < main.js
+          for file in src/*.js; do node --input-type=module --check < "$file"; done
+      - name: Career and compatibility checks
+        run: |
+          node --input-type=module <<'NODE'
+          import fs from 'node:fs';
+          const html=fs.readFileSync('index.html','utf8'),js=fs.readFileSync('main.js','utf8');
+          for(const id of ['careerRank','careerLevel','careerXp','careerXpBar','careerCredits','careerHours','careerFlights','careerLandings','careerMedals','buySport','buyUtility']) if(!html.includes('id="'+id+'"')) throw new Error('Missing career UI '+id);
+          for(const token of ['function loadCareer','function saveCareer','function awardCareerFlight','function buyCareerAircraft','localStorage','career.flightSeconds','career.ownedAircraft']) if(!js.includes(token)) throw new Error('Missing career feature '+token);
+          for(const token of ['function damageSystem','function repairAircraft','systems.overheatTime','systems.overloadTime','function updateTraffic','function updateApproachGuidance','function physics']) if(!js.includes(token)) throw new Error('Missing retained feature '+token);
+          for(const mode of ['free','training','timeTrial','crosswind','instrument','engineOut','stallRecovery','systemFailure','aerobatics','precision','waypointRace','lowLevel']) if(!html.includes('value="'+mode+'"')||!js.includes(mode+':')) throw new Error('Missing mode '+mode);
+          for(const airport of ['valley','coast','highland']) if(!html.includes('value="'+airport+'"')||!js.includes(airport+':')) throw new Error('Missing airport '+airport);
+          if(!js.includes('["landing","circuit","custom","waypointRace","lowLevel"].includes(missionState.id)')) throw new Error('Waypoint landing completion regression');
+          if(!js.includes('SKYBOUND 15.0')) throw new Error('Version mismatch');
+          console.log('SKYBOUND 15.0 career and compatibility checks passed');
+          NODE
+      - name: Publish release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v15.0.0
+          target_commitish: ${{ github.sha }}
+          name: SKYBOUND 15.0.0
+          body_path: RELEASE_NOTES_v15.0.0.md
+          draft: false
+          prerelease: false
