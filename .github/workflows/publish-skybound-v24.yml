@@ -24,6 +24,8 @@ jobs:
           const h=fs.readFileSync('index.html','utf8'),j=fs.readFileSync('main.js','utf8');
           for(const id of ['recStatDuration','recStatDistance','recStatSpeed','recStatAltitude','recStatLoad','recStatDescent']) if(!h.includes('id="'+id+'"')) throw Error('Missing recorder stat '+id);
           for(const token of ['function refreshRecorderStats','maxG','maxDescent','load:s.aero.loadFactor','sideslip:s.aero.sideslip']) if(!j.includes(token)) throw Error('Missing recorder analytics '+token);
+          const stop=j.slice(j.indexOf('function stopRecording()'),j.indexOf('function startRecording()'));
+          if(!stop.includes('refreshRecorderStats()')) throw Error('Recorder stats must refresh on stop');
           for(const token of ['function updateNavGuidance','function updateApproachGuidance','function updateWeapons','function updateTraffic']) if(!j.includes(token)) throw Error('Missing retained feature '+token);
           if(h.includes('value="formation"')||j.includes('formationState')||j.includes('p.formation')) throw Error('Formation mode must remain excluded');
           if(j.includes('requestTakeoffClearance')||j.includes('requestLandingClearance')||j.includes('runwayOccupancyControl')) throw Error('ATC must remain excluded');
