@@ -39,6 +39,6 @@ jobs:
           for(const mode of ['trainingAcademy','academyExam','dynamicWeather','airCombat','intercept','combatSurvival','stallRecovery','systemFailure']) if(!j.includes(mode+':')) throw Error('Missing retained mode '+mode);
           if(h.includes('value="formation"')||j.includes('formationState')||j.includes('p.formation')) throw Error('Formation mode must remain excluded');
           if(j.includes('requestTakeoffClearance')||j.includes('requestLandingClearance')||j.includes('runwayOccupancyControl')) throw Error('ATC must remain excluded');
-          for(const hook of ["addEventListener('keydown'","addEventListener('keyup'","addEventListener('mousemove'","addEventListener('mousedown'"]) if(!j.includes(hook)) throw Error('Missing keyboard/mouse hook '+hook);
+          for(const hook of ["addEventListener('keydown'","addEventListener('keyup'","addEventListener('pointerdown'","addEventListener('pointermove'","addEventListener('pointerup'"]) if(!j.includes(hook)) throw Error('Missing keyboard/pointer hook '+hook);
           console.log('SKYBOUND regression and integration checks passed');
           NODE
