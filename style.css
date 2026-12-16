@@ -113,3 +113,6 @@
 
 /* SKYBOUND 19.0 independent flight-license assessment */
 .academy-card:has(.instructor-panel) .instructor-heading span{letter-spacing:.02em}
+
+/* SKYBOUND 23.0: waypoint navigation guidance */
+.nav-guidance-card{margin:9px 0 12px;padding:9px;border:1px solid #64cbd477;border-radius:6px;background:linear-gradient(145deg,#102c3a,#0b1d29)}.nav-guidance-head{display:flex;justify-content:space-between;align-items:center;color:#dff7ff;font-size:9px;margin-bottom:6px}.nav-guidance-head small{font:8px 'DM Mono';color:var(--cyan)}.nav-guidance-card>strong{display:block;color:#8ce5c0;font:11px 'DM Mono';margin:5px 0 8px}.nav-guidance-grid{display:grid;grid-template-columns:1fr 1fr;gap:7px}.nav-guidance-grid label{display:block;color:#8faebe;font:8px 'DM Mono';margin-bottom:3px}.nav-guidance-grid b{color:#effaff;font:11px 'DM Mono'}.nav-guidance-card>small{display:block;color:#809aaa;font-size:7px;line-height:1.5;margin-top:7px}
