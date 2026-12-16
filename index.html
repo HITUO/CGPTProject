@@ -2,16 +2,16 @@
 <html lang="zh-CN">
 <head>
 <meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="theme-color" content="#071522"><title>SKYBOUND 13.0 · 3D 飞行模拟器</title>
+<meta name="theme-color" content="#071522"><title>SKYBOUND 14.0 · 3D 飞行模拟器</title>
 <link rel="stylesheet" href="./style.css">
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js"}}</script>
 </head>
 <body>
 <canvas id="view"></canvas>
-<header class="top"><div class="brand">✈ SKYBOUND 13.0 <small>FLIGHT SIMULATOR</small></div><div><i class="live"></i><span id="flightState">地面待命</span><span class="clock" id="clock">SIM 00:00</span></div><button id="cycleCamera">切换视角 V</button><button id="help">操作指南 H</button></header>
+<header class="top"><div class="brand">✈ SKYBOUND 14.0 <small>FLIGHT SIMULATOR</small></div><div><i class="live"></i><span id="flightState">地面待命</span><span class="clock" id="clock">SIM 00:00</span></div><button id="cycleCamera">切换视角 V</button><button id="help">操作指南 H</button></header>
 <aside class="panel telemetry">
 <h3>飞行数据 <small>LIVE</small></h3>
-<div class="mission-card"><div class="mode-block airport-picker"><label for="airportSelect">机场选择 / AIRPORTS</label><select id="airportSelect"><option value="valley">青岚平原机场</option><option value="coast">蓝湾海岸机场</option><option value="highland">云岭高原机场</option></select><div class="mode-status" id="airportName">青岚平原机场 · 平原支线机场</div><small id="airportDescription">标准长度跑道、开阔平原环境，适合练习起降与基础航线。</small></div><div class="mode-block"><label for="flightMode">飞行模式 / GAME MODES</label><select id="flightMode"><option value="free">自由飞行</option><option value="training">新手训练</option><option value="timeTrial">计时航线</option><option value="crosswind">侧风着陆</option><option value="instrument">仪表飞行</option><option value="engineOut">发动机失效迫降</option><option value="stallRecovery">失速恢复挑战</option><option value="aerobatics">特技挑战</option><option value="precision">精准着陆</option><option value="waypointRace">航点竞速</option><option value="lowLevel">低空巡航</option></select><div class="mode-status" id="modeStatus">自由探索 · 无时间限制</div></div><div class="mission-head"><b id="missionName">航线巡检</b><span id="missionScore">0000</span></div><label>当前任务</label><select id="missionSelect"><option value="circuit" selected>航线巡检</option><option value="landing">起降挑战</option><option value="free">自由飞行</option><option value="custom">自定义航线</option><option value="waypointRace">航点竞速</option><option value="lowLevel">低空巡航</option></select><p id="missionGoal">等待起飞</p><small id="missionDesc">依次穿越航点并返场着陆</small><button id="tutorialToggle" data-on="0">开启教学</button><p id="tutorialText">教学关闭</p></div>
+<div class="mission-card"><div class="mode-block airport-picker"><label for="airportSelect">机场选择 / AIRPORTS</label><select id="airportSelect"><option value="valley">青岚平原机场</option><option value="coast">蓝湾海岸机场</option><option value="highland">云岭高原机场</option></select><div class="mode-status" id="airportName">青岚平原机场 · 平原支线机场</div><small id="airportDescription">标准长度跑道、开阔平原环境，适合练习起降与基础航线。</small></div><div class="mode-block"><label for="flightMode">飞行模式 / GAME MODES</label><select id="flightMode"><option value="free">自由飞行</option><option value="training">新手训练</option><option value="timeTrial">计时航线</option><option value="crosswind">侧风着陆</option><option value="instrument">仪表飞行</option><option value="engineOut">发动机失效迫降</option><option value="stallRecovery">失速恢复挑战</option><option value="systemFailure">故障返场</option><option value="aerobatics">特技挑战</option><option value="precision">精准着陆</option><option value="waypointRace">航点竞速</option><option value="lowLevel">低空巡航</option></select><div class="mode-status" id="modeStatus">自由探索 · 无时间限制</div></div><div class="mission-head"><b id="missionName">航线巡检</b><span id="missionScore">0000</span></div><label>当前任务</label><select id="missionSelect"><option value="circuit" selected>航线巡检</option><option value="landing">起降挑战</option><option value="free">自由飞行</option><option value="custom">自定义航线</option><option value="waypointRace">航点竞速</option><option value="lowLevel">低空巡航</option></select><p id="missionGoal">等待起飞</p><small id="missionDesc">依次穿越航点并返场着陆</small><button id="tutorialToggle" data-on="0">开启教学</button><p id="tutorialText">教学关闭</p></div>
 <div class="approach-card">
 <div class="approach-head"><b>进近与着陆引导</b><small>APPROACH / PAPI</small></div>
 <div class="approach-phase" id="approachPhase">地面滑行 · 等待起飞</div>
@@ -33,7 +33,7 @@
 <div><label>迎角 AOA</label><b id="aoa">0.0°</b></div><div><label>侧滑 BETA</label><b id="slip">0.0°</b></div><div><label>过载 LOAD</label><b id="load">1.00 G</b></div>
 </div><hr><h3>发动机</h3>
 <div class="line"><span>状态</span><b id="engineState">关闭</b></div><div class="line"><span>RPM</span><b id="rpm">0</b></div><div class="line"><span>燃油</span><b id="fuel">100%</b></div><div class="line"><span>温度</span><b id="temp">20°C</b></div><div class="line"><span>失速状态</span><b id="stallState">正常</b></div>
-<hr><h3>飞行记录 <small>RECORDER</small></h3>
+<div class="systems-card"><div class="systems-head"><b>机体系统 / DAMAGE</b><span id="systemState">系统正常</span></div><div class="systems-grid"><span>机体</span><b id="airframeDamage">0%</b><span>起落架</span><b id="gearDamage">0%</b><span>发动机</span><b id="engineDamage">0%</b><span>操纵系统</span><b id="controlDamage">0%</b></div><small>过载、过热和重着陆可能造成损伤；损伤会削弱性能。</small></div><hr><h3>飞行记录 <small>RECORDER</small></h3>
 <div class="recorder-card"><div class="line"><span>记录状态</span><b id="recStatus">尚无记录</b></div>
 <div class="actions"><button id="recordFlight">开始录制</button><button id="replayFlight">播放回放</button></div>
 <input id="replaySeek" class="replay-seek" type="range" min="0" max="1000" value="0" disabled aria-label="回放进度">
@@ -47,7 +47,7 @@
 <div class="slider"><label>混合比 MIXTURE <output id="mixtureVal">100%</output></label><input id="mixture" type="range" min="0" max="100" value="100"></div>
 <div class="slider"><label>螺旋桨桨距 PROP <output id="propVal">100%</output></label><input id="prop" type="range" min="0" max="100" value="100"></div>
 <div class="slider"><label>升降舵配平 TRIM <output id="trimVal">0%</output></label><input id="trim" type="range" min="-50" max="50" value="0"></div>
-<hr><div class="line"><span>发动机</span><button id="engine">启动</button></div>
+<hr><div class="line"><span>发动机</span><button id="engine">启动</button></div><button id="repairAircraft" class="repair-button">机场检修 / 补充燃油</button>
 <div class="line"><span>起落架</span><button id="gear" class="active">放下</button></div>
 <div class="line"><span>刹车</span><button id="brake" class="active">施加</button></div>
 <div class="line"><span>着陆灯</span><button id="lamp">关闭</button></div>
@@ -73,7 +73,7 @@
 <footer><div class="attitude"><small>姿态参考 ATTITUDE</small><div class="ball"><div class="horizon"></div><b>⌖</b></div></div><div class="hint" id="hint">按 I 启动发动机 · 松开刹车 · 推油门</div><div class="compass">HDG <b id="compass">000°</b></div></footer>
 <div id="modal" class="modal hidden"><section class="panel guide"><button id="close" class="close">×</button><small>FLIGHT QUICK GUIDE</small><h1>飞行操作指南</h1><div class="keys">
 <div><kbd>W / S</kbd> 抬头 / 低头</div><div><kbd>A / D</kbd> 左滚 / 右滚</div><div><kbd>Q / E</kbd> 左偏航 / 右偏航</div><div><kbd>I</kbd> 发动机启动 / 关闭</div><div><kbd>Shift / Ctrl</kbd> 增加 / 减少油门</div><div><kbd>G</kbd> 起落架收放</div><div><kbd>F</kbd> 襟翼循环</div><div><kbd>B</kbd> 刹车切换</div><div><kbd>P</kbd> 暂停 / 继续</div><div><kbd>R</kbd> 重置</div><div><kbd>H</kbd> 本指南</div><div><kbd>V / 1–4</kbd> 切换视角</div><div><kbd>鼠标左键拖动</kbd> 俯仰 / 滚转操纵</div><div><kbd>鼠标右键拖动</kbd> 自由视角旋转</div><div><kbd>滚轮</kbd> 自由视角缩放</div>
-</div><p>起飞：启动发动机、释放刹车、逐渐增加油门。速度上升后轻柔拉起机头。离地后收起起落架。鼠标左键拖动画面可操纵飞机；A/D、W/S 也可控制。按 V 或 1–4 切换视角；自由环绕视角下右键拖动旋转镜头、滚轮缩放。任务中心可选择航线巡检、起降挑战、自由飞行或自定义航线；地图显示飞机、跑道和航点。昼夜环境可手动选择或自动循环，天气支持多云和降雨。推荐先选“辅助驾驶”，熟悉后切换标准或真实操纵。自动驾驶接通后覆盖手动操纵。着陆时减小油门、放下起落架并逐级放襟翼，平稳接地后刹车。</p><p class="warning">AI 交通按预设航线运行，提供空域接近提示；尚未模拟完整真实 ATC、ADS-B 或认证避碰系统。此项目仍是用于学习与扩展的简化飞行模型，不是经认证的飞行训练设备；参数不代表真实机型性能，切勿用于真实飞行决策。</p></section></div>
+</div><p>起飞：启动发动机、释放刹车、逐渐增加油门。速度上升后轻柔拉起机头。离地后收起起落架。鼠标左键拖动画面可操纵飞机；A/D、W/S 也可控制。按 V 或 1–4 切换视角；自由环绕视角下右键拖动旋转镜头、滚轮缩放。任务中心可选择航线巡检、起降挑战、自由飞行或自定义航线；地图显示飞机、跑道和航点。昼夜环境可手动选择或自动循环，天气支持多云和降雨。推荐先选“辅助驾驶”，熟悉后切换标准或真实操纵。自动驾驶接通后覆盖手动操纵。着陆时减小油门、放下起落架并逐级放襟翼，平稳接地后刹车。</p><p class="warning">AI 交通按预设航线运行，提供空域接近提示；尚未模拟完整真实 ATC、ADS-B 或认证避碰系统。发动机故障、过载与着陆冲击会造成简化系统损伤；请在机场附近停稳后使用“机场检修”。此项目仍是用于学习与扩展的简化飞行模型，不是经认证的飞行训练设备；参数不代表真实机型性能，切勿用于真实飞行决策。</p></section></div>
 <div id="toast" class="toast"></div>
 <script type="module" src="./main.js"></script>
 </body></html>
