@@ -69,3 +69,22 @@
 .traffic-card small{display:block;margin-top:6px;color:#91a9b9;font-size:8px}
 .traffic-card small b{color:#ffda91;font:8px 'DM Mono'}
 @media(max-width:760px){.traffic-card{padding:6px}#trafficList{font-size:7px}}
+
+
+/* SKYBOUND 12.0: approach, runway alignment and simplified PAPI guidance */
+.approach-card{border:1px solid #77e4e866;background:linear-gradient(145deg,#102f40e8,#0a1d2bdc);border-radius:6px;padding:9px;margin:0 0 12px}
+.approach-head{display:flex;justify-content:space-between;align-items:center;font-size:9px;color:#e4f6ff;margin-bottom:6px}
+.approach-head small{font:8px 'DM Mono';color:var(--cyan)}
+.approach-phase{font:10px 'DM Mono';color:var(--cyan);padding:5px 6px;background:#071b28;border-radius:3px;margin-bottom:7px}
+.approach-grid{display:grid;grid-template-columns:1fr 1fr;gap:7px}
+.approach-grid label{display:block;color:#8faebe;font:8px 'DM Mono';margin-bottom:3px}
+.approach-grid b{font:11px 'DM Mono';color:#f0f7fa}
+.approach-lights{display:flex;align-items:center;gap:5px;margin-top:8px;padding:6px;background:#06131d;border-radius:4px}
+.approach-lights span{display:block;width:13px;height:7px;border-radius:2px;background:#52616a;box-shadow:0 0 4px #000}
+.approach-lights span.white{background:#fff4ce;box-shadow:0 0 7px #fff0b5}
+.approach-lights span.red{background:#ff554e;box-shadow:0 0 7px #ff554e88}
+.approach-lights small{margin-left:auto;color:#8faebe;font:8px 'DM Mono'}
+.approach-checks{font:8px/1.7 'DM Mono';color:#a9c5d3;margin-top:6px}
+.approach-checks .ok{color:#79e5b6}.approach-checks .warn{color:#ffbd82}
+.approach-note{display:block;color:#8098a8;font-size:7px;line-height:1.5;margin-top:5px}
+@media(max-width:760px){.approach-card{padding:7px;margin-bottom:8px}.approach-grid{gap:5px}.approach-grid b{font-size:9px}}
