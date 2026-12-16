@@ -70,6 +70,8 @@ function selectAirport(id){
  $("airportName").textContent=profile.name+" · "+profile.type;
  $("airportDescription").textContent=profile.description;
  $("airportSelect").value=id;
+ const mode=flightModes[modeState.id]||flightModes.free;
+ modeState.elapsed=0;modeState.remaining=mode.time||0;modeState.active=true;modeState.finished=false;modeState.bankHold=0;modeState.bankCount=0;modeState.bankArmed=true;
  reset();
  toast("已切换机场："+profile.name);
 }
