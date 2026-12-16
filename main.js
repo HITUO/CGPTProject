@@ -179,12 +179,16 @@ const flightModes={
  instrument:{name:"仪表飞行",mission:"circuit",assist:"realistic",weather:"fog",day:"night",time:360,description:"夜间低能见度条件下依靠仪表和导航完成航线。"},
  engineOut:{name:"发动机失效迫降",mission:"landing",assist:"normal",engineOut:true,description:"发动机推力失效，管理能量并尝试迫降。"},
  stallRecovery:{name:"失速恢复挑战",mission:"free",assist:"normal",time:100,stallRecovery:true,description:"在高度余量内降低迎角、恢复空速并稳定飞行。"},
+ systemFailure:{name:"故障返场",mission:"landing",assist:"normal",time:240,systemFailure:true,description:"起飞后约 28 秒触发发动机故障，管理能量并返场着陆。"},
  aerobatics:{name:"特技挑战",mission:"free",assist:"realistic",time:180,bankGoal:3,description:"在 3 分钟内完成 3 次持续大坡度转弯。"},
  precision:{name:"精准着陆",mission:"landing",assist:"normal",wind:0,direction:0,gust:0,description:"静风条件下争取高分、平稳且对正跑道的着陆。"},
  waypointRace:{name:"航点竞速",mission:"waypointRace",assist:"normal",time:300,description:"5 分钟内穿越 5 个航点并安全返场。"},
  lowLevel:{name:"低空巡航",mission:"lowLevel",assist:"easy",time:240,description:"保持 35–145 米高度，穿越 4 个低空航点并返场。"}
 };
 const modeState={id:"free",elapsed:0,remaining:0,active:true,finished:false,engineOut:false,bankHold:0,bankCount:0,bankArmed:true};
+const systems={airframe:0,gear:0,engine:0,controls:0,engineFailed:false,overheatTime:0,overloadTime:0,repairCount:0};
+function damageSystem(key,amount,reason){systems[key]=clamp(systems[key]+amount,0,100);if(key==="engine"&&systems.engine>=88){systems.engineFailed=true;s.engine=false;s.throttle=0;s.rpm=0}if(reason)toast("系统损伤："+reason+"（"+Math.round(systems[key])+"%）")}
+function repairAircraft(){if(!s.onGround||s.vel.length()>1.8||Math.abs(s.pos.x)>230||Math.abs(s.pos.z)>820){toast("维修条件：请在机场附近停稳飞机");return}systems.airframe=systems.gear=systems.engine=systems.controls=0;systems.engineFailed=false;systems.overheatTime=systems.overloadTime=0;s.fuel=1;s.temp=25;s.engine=false;s.throttle=0;s.rpm=0;systems.repairCount++;sync();toast("检修完成：机体、起落架与发动机已修复，燃油已补充")}
 function setFlightMode(id){
  const p=flightModes[id]||flightModes.free;
  modeState.id=id;modeState.elapsed=0;modeState.remaining=p.time||0;modeState.active=true;modeState.finished=false;modeState.engineOut=!!p.engineOut;modeState.stallStable=0;modeState.stallRecovered=false;modeState.bankHold=0;modeState.bankCount=0;modeState.bankArmed=true;
@@ -206,6 +210,7 @@ function setFlightMode(id){
   s.onGround=false;s.brake=false;s.gear=true;s.flaps=10;s.assist="normal";$("difficulty").value="normal";sync();
   toast("失速恢复挑战：柔和低头减小迎角，恢复空速后平稳拉起");
  }
+ if(p.systemFailure){s.pos.set(0,820,-950);s.vel.set(0,0,42);s.pitch=2*DEG;s.roll=0;s.engine=true;s.throttle=.62;s.rpm=1820;s.onGround=false;s.brake=false;s.gear=true;s.flaps=0;sync();toast("故障返场：先保持飞行，约 28 秒后发动机将出现故障");}
  $("modeStatus").textContent=p.time?("剩余 "+p.time+" 秒 · "+p.description):p.description;
  toast("已进入 "+p.name+" 模式");
 }
@@ -213,6 +218,8 @@ function tickFlightMode(dt){
  if(!modeState.active||modeState.finished)return;
  modeState.elapsed+=dt;
  const p=flightModes[modeState.id];
+ if(p.systemFailure&&!modeState.failureTriggered&&modeState.elapsed>=28){modeState.failureTriggered=true;systems.engineFailed=true;damageSystem("engine",42,"发动机突发故障");s.engine=false;s.throttle=0;s.rpm=0;$("modeStatus").textContent="发动机故障！保持空速，规划返场";toast("发动机故障！立即管理空速与高度，返场着陆");}
+ if(p.systemFailure&&modeState.failureTriggered&&missionState.completed){modeState.finished=true;modeState.active=false;$("modeStatus").textContent="故障返场成功 · 得分 "+missionState.score;}
 
  if(p.stallRecovery){
   const recovered=s.airSpeed>(s.aero.stallSpeed||activeAircraft.stallSpeedMS)*1.28
@@ -311,12 +318,16 @@ function refreshMissionUI(){
 }
 function setMission(id){missionState.id=id;missionState.index=0;missionState.airborne=false;missionState.completed=false;missionState.score=0;missionState.lastLanding="任务已重置";refreshMissionUI();toast("任务已切换："+currentMission().name)}
 function handleLanding(impactVy){
- const speed=s.vel.length()/KNOT,sink=Math.max(0,-impactVy)*196.85,inside=Math.abs(s.pos.x)<19&&Math.abs(s.pos.z)<720,aligned=Math.abs(Math.atan2(Math.sin(s.yaw),Math.cos(s.yaw)))<12*DEG;
+ const impact=Math.max(0,-impactVy);
+ if(impact>4.5)damageSystem("gear",Math.min(48,(impact-4.5)*13),"重着陆损伤起落架");
+ if(impact>7)damageSystem("airframe",Math.min(65,(impact-7)*11),"接地冲击损伤机体");
+ if(impact>10)damageSystem("controls",Math.min(45,(impact-10)*9),"猛烈接地导致操纵系统偏差");
+ const speed=s.vel.length()/KNOT,sink=impact*196.85,inside=Math.abs(s.pos.x)<19&&Math.abs(s.pos.z)<720,aligned=Math.abs(Math.atan2(Math.sin(s.yaw),Math.cos(s.yaw)))<12*DEG;
  const speedOK=speed>=38&&speed<=95,sinkOK=sink<850;
  let score=1000-(inside?0:450)-(aligned?0:220)-(speedOK?0:Math.min(220,Math.abs(speed-65)*5))-(sinkOK?0:Math.min(220,(sink-850)*.35));
  score=Math.max(0,Math.round(score));missionState.score=Math.max(missionState.score,score);
  missionState.lastLanding=inside&&aligned&&speedOK&&sinkOK?"着陆优秀 · "+score+" 分":"着陆评分 "+score+" 分 · "+(!inside?"偏离跑道":!aligned?"方向未对正":!speedOK?"速度不理想":"接地过重");
- if(missionState.airborne&&inside&&aligned&&speedOK&&sinkOK&&(missionState.id==="landing"||((missionState.id==="circuit"||missionState.id==="custom")&&missionState.index>=currentMission().checkpoints.length)))missionState.completed=true;
+ if(missionState.airborne&&inside&&aligned&&speedOK&&sinkOK&&systems.gear<85&&systems.airframe<90&&(missionState.id==="landing"||((missionState.id==="circuit"||missionState.id==="custom")&&missionState.index>=currentMission().checkpoints.length)))missionState.completed=true;
  refreshMissionUI();toast(missionState.lastLanding);
 }
 function updateMission(){
@@ -343,7 +354,8 @@ function sync(){for(let [id,v] of [['throttle',s.throttle*100],['mixture',s.mixt
 $('engine').textContent=s.engine?'关闭':'启动';$('engine').classList.toggle('active',s.engine);
 $('autopilot').textContent=s.autopilot?'断开自动驾驶':'接通自动驾驶';$('autopilot').classList.toggle('active',s.autopilot);$('gear').textContent=s.gear?'放下':'收起';$('gear').classList.toggle('active',s.gear);$('brake').textContent=s.brake?'施加':'释放';$('brake').classList.toggle('active',s.brake);$('lamp').textContent=s.light?'开启':'关闭';$('lamp').classList.toggle('active',s.light);$('flapState').textContent=s.flaps+'°';$('gearState').textContent=s.gear?'放下':'收起';document.querySelectorAll('[data-flap]').forEach(b=>b.classList.toggle('active',+b.dataset.flap===s.flaps))}
 for(let [id,key] of [['throttle','throttle'],['mixture','mixture'],['prop','prop'],['trim','trim']])$(id).oninput=e=>{s[key]=Number(e.target.value)/(id==='trim'?100:100);sync()};
-$('engine').onclick=()=>{if(modeState.engineOut){toast('发动机故障：本模式无法重新启动');return}s.engine=!s.engine;toast(s.engine?'发动机启动':'发动机关闭');sync()};
+$('engine').onclick=()=>{if(modeState.engineOut||systems.engineFailed||systems.engine>=88){toast('发动机无法启动：请检查故障并在机场维修');return}s.engine=!s.engine;toast(s.engine?'发动机启动':'发动机关闭');sync()};
+$('repairAircraft').onclick=repairAircraft;
 $('gear').onclick=()=>{if(s.onGround&&!s.gear){toast('飞机在地面，不能收起起落架');return}s.gear=!s.gear;sync()};
 $('brake').onclick=()=>{s.brake=!s.brake;sync()};$('lamp').onclick=()=>{s.light=!s.light;lamp.intensity=s.light?5:0;sync()};
 document.querySelectorAll('[data-flap]').forEach(b=>b.onclick=()=>{s.flaps=+b.dataset.flap;sync()});
@@ -400,7 +412,7 @@ canvas.addEventListener('pointercancel',releasePointer);
 canvas.addEventListener('wheel',e=>{if(s.camera==='orbit'){orbit.distance=clamp(orbit.distance+e.deltaY*.025,10,90);e.preventDefault()}},{passive:false});
 function pause(){s.paused=!s.paused;$('pause').textContent=s.paused?'继续模拟':'暂停模拟';toast(s.paused?'模拟暂停':'模拟继续')}
 $('pause').onclick=pause;
-function reset(){if(replay.active)stopReplay();if(recorder.recording)stopRecording();Object.assign(s,{pos:new THREE.Vector3(),vel:new THREE.Vector3(),yaw:0,pitch:0,roll:0,p:0,q:0,r:0,throttle:0,mixture:1,prop:1,trim:0,aileron:0,elevator:0,rudder:0,flaps:0,gear:true,brake:true,engine:false,autopilot:false,paused:false,light:false,fuel:1,temp:20,rpm:0,onGround:true,vs:0});if(modeState.engineOut){s.pos.set(0,600,-650);s.vel.set(0,0,35);s.onGround=false;s.brake=false;s.gear=true;s.engine=false;s.throttle=0;s.rpm=0}lamp.intensity=0;$('pause').textContent='暂停模拟';setMission(missionState.id);sync();toast('飞行状态已重置')}
+function reset(){if(replay.active)stopReplay();if(recorder.recording)stopRecording();systems.airframe=systems.gear=systems.engine=systems.controls=0;systems.engineFailed=false;systems.overheatTime=systems.overloadTime=0;Object.assign(s,{pos:new THREE.Vector3(),vel:new THREE.Vector3(),yaw:0,pitch:0,roll:0,p:0,q:0,r:0,throttle:0,mixture:1,prop:1,trim:0,aileron:0,elevator:0,rudder:0,flaps:0,gear:true,brake:true,engine:false,autopilot:false,paused:false,light:false,fuel:1,temp:20,rpm:0,onGround:true,vs:0});if(modeState.engineOut){s.pos.set(0,600,-650);s.vel.set(0,0,35);s.onGround=false;s.brake=false;s.gear=true;s.engine=false;s.throttle=0;s.rpm=0}if(flightModes[modeState.id]?.systemFailure){s.pos.set(0,820,-950);s.vel.set(0,0,42);s.onGround=false;s.brake=false;s.gear=true;s.engine=true;s.throttle=.62;s.rpm=1820}lamp.intensity=0;$('pause').textContent='暂停模拟';setMission(missionState.id);sync();toast('飞行状态已重置')}
 $('reset').onclick=reset;
 function showHelp(show){$('modal').classList.toggle('hidden',!show)}$('help').onclick=()=>showHelp(true);$('close').onclick=()=>showHelp(false);
 addEventListener('keydown',e=>{if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight',' '].includes(e.key))e.preventDefault();if(e.repeat)return;let k=e.key.toLowerCase();keys.add(k);if(k==='h')showHelp($('modal').classList.contains('hidden'));if(k==='v')cycleCamera();if(['1','2','3','4'].includes(k))setCamera(cameraModes[+k-1]);if(k==='i')$('engine').click();if(k==='g')$('gear').click();if(k==='b')$('brake').click();if(k==='f'){s.flaps=s.flaps===0?10:s.flaps===10?20:s.flaps===20?30:0;sync()}if(k==='p')pause();if(k==='r')reset()});
@@ -431,13 +443,15 @@ s.rpm=lerp(s.rpm,s.engine?650+s.throttle*1900*s.mixture:0,dt*1.7);propeller.rota
 const wind=windVector(s.wind,s.windDirection,s.gust,performance.now()/1000);
 const aero=calculateAerodynamics({velocity:[s.vel.x,s.vel.y,s.vel.z],wind,yaw:s.yaw,pitch:s.pitch,roll:s.roll,flaps:s.flaps,gear:s.gear,altitude:s.pos.y},activeAircraft);
 s.aero=aero;s.airSpeed=aero.airspeed;s.stallWarning=aero.stallWarning;
-const thrustN=(!modeState.engineOut&&s.engine)?s.throttle*s.mixture*s.prop*activeAircraft.maxThrustN*(s.rpm/2550):0;
+const thrustN=(!modeState.engineOut&&!systems.engineFailed&&s.engine)?s.throttle*s.mixture*s.prop*activeAircraft.maxThrustN*(s.rpm/2550)*(1-systems.engine/125):0;
 const forward=new THREE.Vector3(...aero.forward);
 const acceleration=forward.multiplyScalar(thrustN/activeAircraft.massKg)
   .add(new THREE.Vector3(...aero.lift))
   .add(new THREE.Vector3(...aero.drag));
 acceleration.y-=9.80665;
-integrateAttitude(s,{aileron:s.aileron,elevator:clamp(s.elevator+s.trim*.35,-1,1),rudder:s.rudder},aero.airspeed,dt,activeAircraft,{stallSeverity:aero.stallSeverity,sideslip:aero.sideslip});
+const controlHealth=1-systems.controls/125;
+integrateAttitude(s,{aileron:s.aileron*controlHealth,elevator:clamp(s.elevator+s.trim*.35,-1,1)*controlHealth,rudder:s.rudder*controlHealth},aero.airspeed,dt,activeAircraft,{stallSeverity:aero.stallSeverity,sideslip:aero.sideslip});
+if(aero.loadFactor>4.2&&!s.onGround){systems.overloadTime+=dt;if(systems.overloadTime>.8){damageSystem("airframe",Math.min(8,(aero.loadFactor-4.2)*1.2),"过载操纵");systems.overloadTime=0}}else systems.overloadTime=Math.max(0,systems.overloadTime-dt*1.5);
 s.buffet=aero.buffet||0;
 if(aero.stallRatio>.01&&s.pos.y>3){s.pitch-=aero.stallRatio*dt*.34;s.vel.y-=aero.stallRatio*dt*3.2;s.q+=Math.sin(performance.now()*.055)*aero.buffet*.018;s.p+=Math.sin(performance.now()*.071)*aero.buffet*.014}
 s.vel.addScaledVector(acceleration,dt);
@@ -448,7 +462,8 @@ if(s.pos.y<=0){s.pos.y=0;const impactVy=s.vel.y;s.onGround=true;if(!wasGround)ha
 updateMission();
 if(s.onGround&&s.vel.length()<.6&&s.brake)s.vel.set(0,0,0);
 s.fuel=Math.max(0,s.fuel-(s.engine?dt*(.000012+s.throttle*.000035):0));if(!s.fuel){s.engine=false;s.throttle=0}
-s.temp=lerp(s.temp,s.engine?75+s.throttle*25:20,dt*.025);s.vs=s.vel.y*196.85;
+const thermalTarget=s.engine?70+s.throttle*38+(s.airSpeed<25?9:0):20;s.temp=lerp(s.temp,thermalTarget,dt*.045);
+ if(s.engine&&s.temp>105){systems.overheatTime+=dt;if(s.temp>116&&systems.overheatTime>3){damageSystem("engine",Math.min(1.8,dt*1.2),"发动机持续过热");if(systems.engineFailed)toast("发动机过热损坏并停止工作")}}else systems.overheatTime=Math.max(0,systems.overheatTime-dt*.6);s.vs=s.vel.y*196.85;
 }
 const chase=new THREE.Vector3(),look=new THREE.Vector3();
 function update3D(dt){plane.position.copy(s.pos);plane.rotation.order='YXZ';plane.rotation.set(s.pitch,s.yaw,-s.roll);wheels.forEach(w=>w.position.y=-1.35+(s.gear?0:.8));tailWheel.position.y=-.75+(s.gear?0:.8);
@@ -497,8 +512,8 @@ function updateApproachGuidance(){
  ];
  $("approachChecks").innerHTML=items.map(([ok,label])=>'<span class="'+(ok?"ok":"warn")+'">'+(ok?"✓ ":"! ")+label+'</span>').join("　");
 }
-function hud(){refreshMissionUI();drawNavMap();updateApproachGuidance();let speed=(s.airSpeed??s.vel.length())/KNOT,groundSpeed=s.vel.length()/KNOT,hdg=Math.round((s.yaw/DEG+360)%360);$('speed').textContent=Math.round(speed);$('alt').textContent=Math.round(s.pos.y*FT)+' ft';$('vsi').textContent=Math.round(s.vs)+' fpm';$('hdg').textContent=String(hdg).padStart(3,'0')+'°';$('gs').textContent=Math.round(groundSpeed)+' kt';$('pitch').textContent=(s.pitch/DEG).toFixed(1)+'°';$('bank').textContent=(s.roll/DEG).toFixed(1)+'°';$('aoa').textContent=(s.aero.aoa/DEG).toFixed(1)+'°';$('slip').textContent=(s.aero.sideslip/DEG).toFixed(1)+'°';$('load').textContent=(s.aero.loadFactor||0).toFixed(2)+' G';$('rpm').textContent=Math.round(s.rpm);$('fuel').textContent=Math.round(s.fuel*100)+'%';$('temp').textContent=Math.round(s.temp)+'°C';const stallEl=$('stallState');stallEl.textContent=s.aero.stallSeverity>.55?'失速中':s.stallWarning?'失速警告':s.aero.stallSeverity>.15?'接近失速':'正常';stallEl.className=s.aero.stallSeverity>.55?'critical':s.stallWarning?'warning':'';$('engineState').textContent=s.engine?'运行中':'关闭';$('flightState').textContent=s.onGround?'地面 / TAXI':'空中 / AIRBORNE';$('compass').textContent=String(hdg).padStart(3,'0')+'°';$('clock').textContent='SIM '+new Date().toLocaleTimeString('zh-CN');$('hint').textContent=$("tutorialToggle").dataset.on==="1"?"教学："+(s.onGround?(s.engine?(s.brake?"释放刹车并逐渐推油门":"继续增加油门准备起飞"):"按 I 启动发动机"):"保持姿态，完成航点并练习平稳着陆"):s.stallWarning?'失速警告：降低迎角并恢复空速':s.autopilot?'自动驾驶：'+(s.targetAltitude)+' ft / '+String(Math.round(s.targetHeading)).padStart(3,'0')+'°':s.onGround?'地面：启动发动机、释放刹车并逐渐增加油门':'空中：保持空速，协调转弯并注意失速';
+function hud(){refreshMissionUI();drawNavMap();updateApproachGuidance();$("airframeDamage").textContent=Math.round(systems.airframe)+"%";$("gearDamage").textContent=Math.round(systems.gear)+"%";$("engineDamage").textContent=Math.round(systems.engine)+"%";$("controlDamage").textContent=Math.round(systems.controls)+"%";$("systemState").textContent=systems.engineFailed?"发动机故障":systems.engine>30||systems.gear>30||systems.airframe>30||systems.controls>30?"需要检修":s.temp>105?"温度过高":"系统正常";$("systemState").className=systems.engineFailed?"critical":systems.engine>30||systems.gear>30||systems.airframe>30||systems.controls>30||s.temp>105?"warning":"";let speed=(s.airSpeed??s.vel.length())/KNOT,groundSpeed=s.vel.length()/KNOT,hdg=Math.round((s.yaw/DEG+360)%360);$('speed').textContent=Math.round(speed);$('alt').textContent=Math.round(s.pos.y*FT)+' ft';$('vsi').textContent=Math.round(s.vs)+' fpm';$('hdg').textContent=String(hdg).padStart(3,'0')+'°';$('gs').textContent=Math.round(groundSpeed)+' kt';$('pitch').textContent=(s.pitch/DEG).toFixed(1)+'°';$('bank').textContent=(s.roll/DEG).toFixed(1)+'°';$('aoa').textContent=(s.aero.aoa/DEG).toFixed(1)+'°';$('slip').textContent=(s.aero.sideslip/DEG).toFixed(1)+'°';$('load').textContent=(s.aero.loadFactor||0).toFixed(2)+' G';$('rpm').textContent=Math.round(s.rpm);$('fuel').textContent=Math.round(s.fuel*100)+'%';$('temp').textContent=Math.round(s.temp)+'°C';const stallEl=$('stallState');stallEl.textContent=s.aero.stallSeverity>.55?'失速中':s.stallWarning?'失速警告':s.aero.stallSeverity>.15?'接近失速':'正常';stallEl.className=s.aero.stallSeverity>.55?'critical':s.stallWarning?'warning':'';$('engineState').textContent=s.engine?'运行中':'关闭';$('flightState').textContent=s.onGround?'地面 / TAXI':'空中 / AIRBORNE';$('compass').textContent=String(hdg).padStart(3,'0')+'°';$('clock').textContent='SIM '+new Date().toLocaleTimeString('zh-CN');$('hint').textContent=$("tutorialToggle").dataset.on==="1"?"教学："+(s.onGround?(s.engine?(s.brake?"释放刹车并逐渐推油门":"继续增加油门准备起飞"):"按 I 启动发动机"):"保持姿态，完成航点并练习平稳着陆"):s.stallWarning?'失速警告：降低迎角并恢复空速':s.autopilot?'自动驾驶：'+(s.targetAltitude)+' ft / '+String(Math.round(s.targetHeading)).padStart(3,'0')+'°':s.onGround?'地面：启动发动机、释放刹车并逐渐增加油门':'空中：保持空速，协调转弯并注意失速';
 cockpit.update({airspeed:s.airSpeed??0,altitude:s.pos.y*FT,vs:s.vs,heading:s.yaw,pitch:s.pitch,roll:s.roll});
 const h=document.querySelector('.horizon');h.style.transform='rotate('+(-s.roll/DEG)+'deg) translateY('+(s.pitch*90)+'px)';}
 function frame(now){requestAnimationFrame(frame);let dt=Math.min(.04,(now-last)/1000||0);last=now;if(!s.paused){if(replay.active)updateReplay(dt);else{physics(dt);tickFlightMode(dt);if(recorder.recording)captureFlight(dt)}environment.autoTime+=dt;applyDaylight(environment.autoTime);if(rain.visible){rain.position.set(s.pos.x,0,s.pos.z);const a=rainGeo.attributes.position;for(let i=0;i<rainCount;i++){let y=a.array[i*3+1]-dt*210;if(y<0){y=220+Math.random()*60;a.array[i*3]=(Math.random()-.5)*360;a.array[i*3+2]=(Math.random()-.5)*360}a.array[i*3+1]=y}a.needsUpdate=true}updateTraffic(dt);update3D(dt);hud()}renderer.render(scene,camera)}requestAnimationFrame(frame);
-addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(devicePixelRatio,1.7))});sync();setFlightMode('free');toast('欢迎来到 SKYBOUND 13.0 · 飞行物理与失速恢复挑战已升级 · 按 H 查看操作指南');
+addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(devicePixelRatio,1.7))});sync();setFlightMode('free');toast('欢迎来到 SKYBOUND 14.0 · 故障、损伤与应急返场系统已升级 · 按 H 查看操作指南');
