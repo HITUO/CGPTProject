@@ -2,16 +2,16 @@
 <html lang="zh-CN">
 <head>
 <meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="theme-color" content="#071522"><title>SKYBOUND 12.0 · 3D 飞行模拟器</title>
+<meta name="theme-color" content="#071522"><title>SKYBOUND 13.0 · 3D 飞行模拟器</title>
 <link rel="stylesheet" href="./style.css">
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js"}}</script>
 </head>
 <body>
 <canvas id="view"></canvas>
-<header class="top"><div class="brand">✈ SKYBOUND 12.0 <small>FLIGHT SIMULATOR</small></div><div><i class="live"></i><span id="flightState">地面待命</span><span class="clock" id="clock">SIM 00:00</span></div><button id="cycleCamera">切换视角 V</button><button id="help">操作指南 H</button></header>
+<header class="top"><div class="brand">✈ SKYBOUND 13.0 <small>FLIGHT SIMULATOR</small></div><div><i class="live"></i><span id="flightState">地面待命</span><span class="clock" id="clock">SIM 00:00</span></div><button id="cycleCamera">切换视角 V</button><button id="help">操作指南 H</button></header>
 <aside class="panel telemetry">
 <h3>飞行数据 <small>LIVE</small></h3>
-<div class="mission-card"><div class="mode-block airport-picker"><label for="airportSelect">机场选择 / AIRPORTS</label><select id="airportSelect"><option value="valley">青岚平原机场</option><option value="coast">蓝湾海岸机场</option><option value="highland">云岭高原机场</option></select><div class="mode-status" id="airportName">青岚平原机场 · 平原支线机场</div><small id="airportDescription">标准长度跑道、开阔平原环境，适合练习起降与基础航线。</small></div><div class="mode-block"><label for="flightMode">飞行模式 / GAME MODES</label><select id="flightMode"><option value="free">自由飞行</option><option value="training">新手训练</option><option value="timeTrial">计时航线</option><option value="crosswind">侧风着陆</option><option value="instrument">仪表飞行</option><option value="engineOut">发动机失效迫降</option><option value="aerobatics">特技挑战</option><option value="precision">精准着陆</option><option value="waypointRace">航点竞速</option><option value="lowLevel">低空巡航</option></select><div class="mode-status" id="modeStatus">自由探索 · 无时间限制</div></div><div class="mission-head"><b id="missionName">航线巡检</b><span id="missionScore">0000</span></div><label>当前任务</label><select id="missionSelect"><option value="circuit" selected>航线巡检</option><option value="landing">起降挑战</option><option value="free">自由飞行</option><option value="custom">自定义航线</option><option value="waypointRace">航点竞速</option><option value="lowLevel">低空巡航</option></select><p id="missionGoal">等待起飞</p><small id="missionDesc">依次穿越航点并返场着陆</small><button id="tutorialToggle" data-on="0">开启教学</button><p id="tutorialText">教学关闭</p></div>
+<div class="mission-card"><div class="mode-block airport-picker"><label for="airportSelect">机场选择 / AIRPORTS</label><select id="airportSelect"><option value="valley">青岚平原机场</option><option value="coast">蓝湾海岸机场</option><option value="highland">云岭高原机场</option></select><div class="mode-status" id="airportName">青岚平原机场 · 平原支线机场</div><small id="airportDescription">标准长度跑道、开阔平原环境，适合练习起降与基础航线。</small></div><div class="mode-block"><label for="flightMode">飞行模式 / GAME MODES</label><select id="flightMode"><option value="free">自由飞行</option><option value="training">新手训练</option><option value="timeTrial">计时航线</option><option value="crosswind">侧风着陆</option><option value="instrument">仪表飞行</option><option value="engineOut">发动机失效迫降</option><option value="stallRecovery">失速恢复挑战</option><option value="aerobatics">特技挑战</option><option value="precision">精准着陆</option><option value="waypointRace">航点竞速</option><option value="lowLevel">低空巡航</option></select><div class="mode-status" id="modeStatus">自由探索 · 无时间限制</div></div><div class="mission-head"><b id="missionName">航线巡检</b><span id="missionScore">0000</span></div><label>当前任务</label><select id="missionSelect"><option value="circuit" selected>航线巡检</option><option value="landing">起降挑战</option><option value="free">自由飞行</option><option value="custom">自定义航线</option><option value="waypointRace">航点竞速</option><option value="lowLevel">低空巡航</option></select><p id="missionGoal">等待起飞</p><small id="missionDesc">依次穿越航点并返场着陆</small><button id="tutorialToggle" data-on="0">开启教学</button><p id="tutorialText">教学关闭</p></div>
 <div class="approach-card">
 <div class="approach-head"><b>进近与着陆引导</b><small>APPROACH / PAPI</small></div>
 <div class="approach-phase" id="approachPhase">地面滑行 · 等待起飞</div>
@@ -32,7 +32,7 @@
 <div><label>俯仰 PITCH</label><b id="pitch">0.0°</b></div><div><label>坡度 BANK</label><b id="bank">0.0°</b></div>
 <div><label>迎角 AOA</label><b id="aoa">0.0°</b></div><div><label>侧滑 BETA</label><b id="slip">0.0°</b></div><div><label>过载 LOAD</label><b id="load">1.00 G</b></div>
 </div><hr><h3>发动机</h3>
-<div class="line"><span>状态</span><b id="engineState">关闭</b></div><div class="line"><span>RPM</span><b id="rpm">0</b></div><div class="line"><span>燃油</span><b id="fuel">100%</b></div><div class="line"><span>温度</span><b id="temp">20°C</b></div>
+<div class="line"><span>状态</span><b id="engineState">关闭</b></div><div class="line"><span>RPM</span><b id="rpm">0</b></div><div class="line"><span>燃油</span><b id="fuel">100%</b></div><div class="line"><span>温度</span><b id="temp">20°C</b></div><div class="line"><span>失速状态</span><b id="stallState">正常</b></div>
 <hr><h3>飞行记录 <small>RECORDER</small></h3>
 <div class="recorder-card"><div class="line"><span>记录状态</span><b id="recStatus">尚无记录</b></div>
 <div class="actions"><button id="recordFlight">开始录制</button><button id="replayFlight">播放回放</button></div>
