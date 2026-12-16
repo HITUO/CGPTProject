@@ -179,7 +179,7 @@ const flightModes={
  instrument:{name:"仪表飞行",mission:"circuit",assist:"realistic",weather:"fog",day:"night",time:360,description:"夜间低能见度条件下依靠仪表和导航完成航线。"},
  engineOut:{name:"发动机失效迫降",mission:"landing",assist:"normal",engineOut:true,description:"发动机推力失效，管理能量并尝试迫降。"},
  stallRecovery:{name:"失速恢复挑战",mission:"free",assist:"normal",time:100,stallRecovery:true,description:"在高度余量内降低迎角、恢复空速并稳定飞行。"},
- systemFailure:{name:"故障返场",mission:"landing",assist:"normal",time:240,systemFailure:true,description:"起飞后约 28 秒触发发动机故障，管理能量并返场着陆。"},
+ systemFailure:{name:"故障返场",mission:"landing",assist:"normal",time:240,systemFailure:true,description:"飞行开始约 28 秒后触发发动机故障，管理能量并返场着陆。"},
  aerobatics:{name:"特技挑战",mission:"free",assist:"realistic",time:180,bankGoal:3,description:"在 3 分钟内完成 3 次持续大坡度转弯。"},
  precision:{name:"精准着陆",mission:"landing",assist:"normal",wind:0,direction:0,gust:0,description:"静风条件下争取高分、平稳且对正跑道的着陆。"},
  waypointRace:{name:"航点竞速",mission:"waypointRace",assist:"normal",time:300,description:"5 分钟内穿越 5 个航点并安全返场。"},
