@@ -16,20 +16,21 @@ const material=(c,r=.7,m=0)=>new THREE.MeshStandardMaterial({color:c,roughness:r
 const terrainGeo=new THREE.PlaneGeometry(12000,12000,80,80),p=terrainGeo.attributes.position;
 for(let i=0;i<p.count;i++){let x=p.getX(i),z=p.getY(i);p.setZ(i,Math.sin(x*.0017)*Math.cos(z*.0013)*20+Math.sin(x*.004+z*.002)*5)}
 terrainGeo.computeVertexNormals();const terrain=new THREE.Mesh(terrainGeo,material(0x71865a));terrain.rotation.x=-Math.PI/2;terrain.position.y=-2.2;terrain.receiveShadow=true;scene.add(terrain);
+const airportGroup=new THREE.Group();
 const runway=new THREE.Group(),asphalt=new THREE.Mesh(new THREE.BoxGeometry(42,.5,1500),material(0x343a40));asphalt.position.y=-1.7;runway.add(asphalt);
 for(let z=-690;z<700;z+=65){let stripe=new THREE.Mesh(new THREE.BoxGeometry(1.2,.08,28),material(0xf4f2e9));stripe.position.set(0,-1.38,z);runway.add(stripe)}
-for(let x of [-17,17]){let edge=new THREE.Mesh(new THREE.BoxGeometry(.8,.08,1450),material(0xf4f2e9));edge.position.set(x,-1.38,0);runway.add(edge)}scene.add(runway);
+for(let x of [-17,17]){let edge=new THREE.Mesh(new THREE.BoxGeometry(.8,.08,1450),material(0xf4f2e9));edge.position.set(x,-1.38,0);runway.add(edge)}airportGroup.add(runway);
 // SKYBOUND 6.0 airport environment: taxiway, apron, hangars and tower.
-const taxiway=new THREE.Mesh(new THREE.BoxGeometry(28,.35,680),material(0x41484b));taxiway.position.set(72,-1.72,0);scene.add(taxiway);
-const apron=new THREE.Mesh(new THREE.BoxGeometry(190,.35,250),material(0x555b5d));apron.position.set(145,-1.72,0);scene.add(apron);
-for(let z=-310;z<=310;z+=35){const mark=new THREE.Mesh(new THREE.BoxGeometry(.7,.06,13),material(0xe8e5d8));mark.position.set(72,-1.48,z);scene.add(mark)}
+const taxiway=new THREE.Mesh(new THREE.BoxGeometry(28,.35,680),material(0x41484b));taxiway.position.set(72,-1.72,0);airportGroup.add(taxiway);
+const apron=new THREE.Mesh(new THREE.BoxGeometry(190,.35,250),material(0x555b5d));apron.position.set(145,-1.72,0);airportGroup.add(apron);
+for(let z=-310;z<=310;z+=35){const mark=new THREE.Mesh(new THREE.BoxGeometry(.7,.06,13),material(0xe8e5d8));mark.position.set(72,-1.48,z);airportGroup.add(mark)}
 const hangarMat=material(0x89969a),hangarRoof=material(0x344b59),hangarDoor=material(0x243640);
-function buildHangar(x,z,w=92,h=34,d=78){const g=new THREE.Group();const body=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),hangarMat);body.position.y=h/2-1;g.add(body);const roof=new THREE.Mesh(new THREE.ConeGeometry(w*.72,13,4),hangarRoof);roof.rotation.y=Math.PI/4;roof.scale.set(1,.7,d/w);roof.position.y=h+5;g.add(roof);const door=new THREE.Mesh(new THREE.BoxGeometry(w*.62,h*.72,.8),hangarDoor);door.position.set(0,h*.36,d/2+.45);g.add(door);g.position.set(x,0,z);g.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true}});scene.add(g)}
+function buildHangar(x,z,w=92,h=34,d=78){const g=new THREE.Group();const body=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),hangarMat);body.position.y=h/2-1;g.add(body);const roof=new THREE.Mesh(new THREE.ConeGeometry(w*.72,13,4),hangarRoof);roof.rotation.y=Math.PI/4;roof.scale.set(1,.7,d/w);roof.position.y=h+5;g.add(roof);const door=new THREE.Mesh(new THREE.BoxGeometry(w*.62,h*.72,.8),hangarDoor);door.position.set(0,h*.36,d/2+.45);g.add(door);g.position.set(x,0,z);g.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true}});airportGroup.add(g)}
 buildHangar(205,-170);buildHangar(205,0);buildHangar(205,170);
-const tower=new THREE.Group();const towerBase=new THREE.Mesh(new THREE.BoxGeometry(24,48,24),material(0x78858a));towerBase.position.y=24;tower.add(towerBase);const towerCabin=new THREE.Mesh(new THREE.BoxGeometry(36,15,36),material(0x244a5a,.3,.2));towerCabin.position.y=55;tower.add(towerCabin);const towerRoof=new THREE.Mesh(new THREE.BoxGeometry(40,3,40),material(0x25323a));towerRoof.position.y=64;tower.add(towerRoof);tower.position.set(-135,0,65);tower.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true}});scene.add(tower);
+const tower=new THREE.Group();const towerBase=new THREE.Mesh(new THREE.BoxGeometry(24,48,24),material(0x78858a));towerBase.position.y=24;tower.add(towerBase);const towerCabin=new THREE.Mesh(new THREE.BoxGeometry(36,15,36),material(0x244a5a,.3,.2));towerCabin.position.y=55;tower.add(towerCabin);const towerRoof=new THREE.Mesh(new THREE.BoxGeometry(40,3,40),material(0x25323a));towerRoof.position.y=64;tower.add(towerRoof);tower.position.set(-135,0,65);tower.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true}});airportGroup.add(tower);
 const edgeLightMat=new THREE.MeshBasicMaterial({color:0x9feaff}),thresholdMat=new THREE.MeshBasicMaterial({color:0xfff2bf}),airportLights=new THREE.Group();
 for(let z=-700;z<=700;z+=70){for(let x of [-23,23]){const l=new THREE.Mesh(new THREE.SphereGeometry(1.25,8,6),edgeLightMat);l.position.set(x,-.6,z);airportLights.add(l)}}
-for(let z of [-690,690])for(let x=-16;x<=16;x+=8){const l=new THREE.Mesh(new THREE.SphereGeometry(1.6,8,6),thresholdMat);l.position.set(x,-.55,z);airportLights.add(l)}scene.add(airportLights);
+for(let z of [-690,690])for(let x=-16;x<=16;x+=8){const l=new THREE.Mesh(new THREE.SphereGeometry(1.6,8,6),thresholdMat);l.position.set(x,-.55,z);airportLights.add(l)}airportGroup.add(airportLights);scene.add(airportGroup);
 const treeGeo=new THREE.ConeGeometry(5,18,6),treeMat=material(0x345c3d),trunkGeo=new THREE.CylinderGeometry(1,1.3,5,6),trunkMat=material(0x65503a);
 for(let i=0;i<190;i++){let x=(Math.random()-.5)*3800,z=(Math.random()-.5)*3800;if(Math.abs(x)<100&&Math.abs(z)<900)continue;let t=new THREE.Mesh(treeGeo,treeMat);t.position.set(x,7,z);t.castShadow=true;scene.add(t);let tr=new THREE.Mesh(trunkGeo,trunkMat);tr.position.set(x,-.5,z);scene.add(tr)}
 // Procedural cloud layer and local rain particles; lightweight geometry for browser performance.
@@ -40,14 +41,37 @@ const rainCount=420,rainPositions=new Float32Array(rainCount*3),rainGeo=new THRE
 for(let i=0;i<rainCount;i++){rainPositions[i*3]=(Math.random()-.5)*360;rainPositions[i*3+1]=Math.random()*260;rainPositions[i*3+2]=(Math.random()-.5)*360}
 rainGeo.setAttribute('position',new THREE.BufferAttribute(rainPositions,3));
 const rain=new THREE.Points(rainGeo,new THREE.PointsMaterial({color:0xb9d9eb,size:1.7,transparent:true,opacity:.55}));rain.visible=false;scene.add(rain);
+const airportProfiles={
+ valley:{name:"青岚平原机场",type:"平原支线机场",runway:0x343a40,ground:0x71865a,hangar:0x89969a,roof:0x344b59,tower:0x244a5a,sky:0x9bc8dd,scale:1,description:"标准长度跑道、开阔平原环境，适合练习起降与基础航线。"},
+ coast:{name:"蓝湾海岸机场",type:"海岸机场",runway:0x3b454b,ground:0x638b78,hangar:0xb8c7c5,roof:0x315e70,tower:0x176477,sky:0x9bcbd4,scale:1.08,description:"海风色调与更长的跑道布局，适合航线巡航和侧风练习。"},
+ highland:{name:"云岭高原机场",type:"高原机场",runway:0x45464a,ground:0x7b8060,hangar:0xaaa18c,roof:0x594b3d,tower:0x69543d,sky:0xb6c1ce,scale:.94,description:"冷色天空与紧凑机场布局，适合仪表飞行和精准着陆。"}
+};
+let airportProfile=airportProfiles.valley;
 const environment={day:'day',weather:'clear',autoTime:0};
 function applyDaylight(t=0){
  const presets={dawn:{sun:0xffb47d,sky:0x9a9db4,hemi:1.05,key:1.35,x:-600,y:240,z:-500},day:{sun:0xffefcf,sky:0x9bc8dd,hemi:2,key:2.4,x:-500,y:900,z:-300},dusk:{sun:0xff895d,sky:0x665b75,hemi:.7,key:1.1,x:650,y:180,z:500},night:{sun:0x9ab5e8,sky:0x081321,hemi:.22,key:.18,x:-350,y:120,z:-250}};
  const phase=environment.day==='auto'?((Math.sin(t*.035)+1)*.5):null;
  let mode=environment.day==='auto'?(phase<.22?'night':phase<.42?'dawn':phase<.76?'day':phase<.9?'dusk':'night'):environment.day;
- const p=presets[mode]||presets.day;sun.color.setHex(p.sun);sun.position.set(p.x,p.y,p.z);sun.intensity=p.key;scene.children.find(o=>o.isHemisphereLight).intensity=p.hemi;scene.background.setHex(p.sky);
- if(scene.fog){scene.fog.color.setHex(p.sky);scene.fog.near=environment.weather==='fog'?250:environment.weather==='rain'?500:environment.weather==='storm'?350:1800;scene.fog.far=environment.weather==='fog'?1500:environment.weather==='rain'?3400:environment.weather==='storm'?2300:8500}
+ const p=presets[mode]||presets.day;sun.color.setHex(p.sun);sun.position.set(p.x,p.y,p.z);sun.intensity=p.key;scene.children.find(o=>o.isHemisphereLight).intensity=p.hemi;const skyColor=mode==='night'?p.sky:airportProfile.sky;scene.background.setHex(skyColor);
+ if(scene.fog){scene.fog.color.setHex(skyColor);scene.fog.near=environment.weather==='fog'?250:environment.weather==='rain'?500:environment.weather==='storm'?350:1800;scene.fog.far=environment.weather==='fog'?1500:environment.weather==='rain'?3400:environment.weather==='storm'?2300:8500}
  airportLights.visible=mode==='night'||mode==='dawn'||mode==='dusk';lamp.intensity=s.light?(mode==='night'?7:4):0;
+}
+function selectAirport(id){
+ const profile=airportProfiles[id]||airportProfiles.valley;
+ airportProfile=profile;
+ airportGroup.scale.set(1,1,profile.scale);
+ asphalt.material.color.setHex(profile.runway);
+ terrain.material.color.setHex(profile.ground);
+ hangarMat.color.setHex(profile.hangar);
+ hangarRoof.color.setHex(profile.roof);
+ towerCabin.material.color.setHex(profile.tower);
+ scene.fog.color.setHex(profile.sky);
+ if(environment.day!=='night')scene.background.setHex(profile.sky);
+ $("airportName").textContent=profile.name+" · "+profile.type;
+ $("airportDescription").textContent=profile.description;
+ $("airportSelect").value=id;
+ reset();
+ toast("已切换机场："+profile.name);
 }
 const plane=new THREE.Group();scene.add(plane);
 const cockpit=buildCockpit(THREE,plane);
@@ -242,6 +266,7 @@ $('difficulty').onchange=e=>{s.assist=e.target.value;toast('操纵辅助：'+({e
 $("missionSelect").onchange=e=>setMission(e.target.value);
 $("flightMode").onchange=e=>setFlightMode(e.target.value);
 $("aircraftSelect").onchange=e=>selectAircraft(e.target.value);
+$("airportSelect").onchange=e=>selectAirport(e.target.value);
 $("weatherPreset").onchange=e=>{
  const presets={clear:{wind:0,gust:0,label:"晴朗",rain:false,clouds:false},breeze:{wind:8,gust:2,label:"微风",rain:false,clouds:true},gusty:{wind:15,gust:8,label:"阵风",rain:false,clouds:true},fog:{wind:3,gust:0,label:"低能见度",rain:false,clouds:true},storm:{wind:22,gust:12,label:"强风天气",rain:true,clouds:true},rain:{wind:12,gust:7,label:"降雨",rain:true,clouds:true},cloudy:{wind:5,gust:2,label:"多云",rain:false,clouds:true}};
  const w=presets[e.target.value];environment.weather=e.target.value;s.wind=w.wind;s.gust=w.gust;$("wind").value=String(w.wind<=0?0:w.wind<=5?5:w.wind<=12?12:20);$("gust").value=String(w.gust<=0?0:w.gust<=3?3:w.gust<=7?7:12);rain.visible=w.rain;cloudGroup.visible=w.clouds;applyDaylight(environment.autoTime);toast("天气："+w.label+" · 风 "+w.wind+" kt");
@@ -257,6 +282,7 @@ $("clearWaypoints").onclick=()=>{missions.custom.checkpoints.length=0;setMission
 setMission("circuit");
 $("tutorialToggle").onclick=()=>{const on=$("tutorialToggle").dataset.on!=="1";$("tutorialToggle").dataset.on=on?"1":"0";$("tutorialToggle").textContent=on?"关闭教学":"开启教学";$("tutorialText").textContent=on?"教学：启动发动机 → 释放刹车 → 推油门起飞。":"教学已关闭";};
 setMission("circuit");
+selectAirport("valley");
 const canvas=$('view');
 canvas.addEventListener('contextmenu',e=>e.preventDefault());
 canvas.addEventListener('pointerdown',e=>{
