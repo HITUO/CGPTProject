@@ -1,0 +1,48 @@
+name: Publish SKYBOUND 14.0.0
+on:
+  push:
+    branches: [main]
+    paths:
+      - .github/workflows/publish-skybound-v14.yml
+      - main.js
+      - index.html
+      - style.css
+      - README.md
+      - RELEASE_NOTES_v14.0.0.md
+      - src/*.js
+permissions:
+  contents: write
+jobs:
+  validate-and-release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Syntax validation
+        run: |
+          node --input-type=module --check < main.js
+          for file in src/*.js; do node --input-type=module --check < "$file"; done
+      - name: Feature and compatibility checks
+        run: |
+          node --input-type=module <<'NODE'
+          import fs from 'node:fs';
+          const html=fs.readFileSync('index.html','utf8'),js=fs.readFileSync('main.js','utf8');
+          for(const id of ['systemState','airframeDamage','gearDamage','engineDamage','controlDamage','repairAircraft']) if(!html.includes('id="'+id+'"')) throw new Error('Missing UI '+id);
+          for(const token of ['function damageSystem','function repairAircraft','systems.overheatTime','systems.overloadTime','impact>4.5','p.systemFailure']) if(!js.includes(token)) throw new Error('Missing systems feature '+token);
+          for(const mode of ['free','training','timeTrial','crosswind','instrument','engineOut','stallRecovery','aerobatics','precision','waypointRace','lowLevel','systemFailure']) if(!html.includes('value="'+mode+'"')||!js.includes(mode+':')) throw new Error('Missing mode '+mode);
+          for(const airport of ['valley','coast','highland']) if(!html.includes('value="'+airport+'"')||!js.includes(airport+':')) throw new Error('Missing airport '+airport);
+          for(const token of ['cycleCamera','recordFlight','replayFlight','exportFlight','function updateTraffic','function physics','function updateApproachGuidance']) if(!js.includes(token)) throw new Error('Missing retained gameplay '+token);
+          if(!js.includes('SKYBOUND 14.0')) throw new Error('Version mismatch');
+          console.log('SKYBOUND 14.0 checks passed');
+          NODE
+      - name: Publish release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v14.0.0
+          target_commitish: ${{ github.sha }}
+          name: SKYBOUND 14.0.0
+          body_path: RELEASE_NOTES_v14.0.0.md
+          draft: false
+          prerelease: false
