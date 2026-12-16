@@ -178,6 +178,7 @@ const missionState={id:"circuit",index:0,airborne:false,completed:false,score:0,
 const flightModes={
  free:{name:"自由飞行",mission:"free",assist:"easy",description:"自由探索，不限时、不设任务目标。"},
  training:{name:"新手训练",mission:"landing",assist:"easy",tutorial:true,description:"练习启动、滑跑、起飞、巡航和着陆。"},
+ trainingAcademy:{name:"飞行训练学院",mission:"landing",assist:"easy",academy:true,description:"分阶段完成发动机启动、滑跑起飞、爬升、转弯、平飞与标准着陆。"},
  timeTrial:{name:"计时航线",mission:"circuit",assist:"normal",time:240,description:"在 4 分钟内完成全部航点并返场着陆。"},
  crosswind:{name:"侧风着陆",mission:"landing",assist:"normal",wind:18,direction:90,gust:5,description:"在 18 kt 横风和阵风中完成着陆。"},
  instrument:{name:"仪表飞行",mission:"circuit",assist:"realistic",weather:"fog",day:"night",time:360,description:"夜间低能见度条件下依靠仪表和导航完成航线。"},
@@ -190,6 +191,8 @@ const flightModes={
  lowLevel:{name:"低空巡航",mission:"lowLevel",assist:"easy",time:240,description:"保持 35–145 米高度，穿越 4 个低空航点并返场。"}
 };
 const modeState={id:"free",elapsed:0,remaining:0,active:true,finished:false,engineOut:false,bankHold:0,bankCount:0,bankArmed:true};
+const academyState={step:0,turnHold:0,levelHold:0,complete:false};
+const academyLessons=[{title:"第一课 · 启动发动机",hint:"按 I 或点击发动机按钮启动发动机。",key:"I"},{title:"第二课 · 释放刹车",hint:"按 B 释放刹车，准备进入跑道滑跑。",key:"B"},{title:"第三课 · 滑跑与起飞",hint:"按住 Shift 增加油门；空速达到约 30 m/s 后轻柔抬头起飞。",key:"Shift + 鼠标 / W"},{title:"第四课 · 爬升与收轮",hint:"爬升至 120 m 以上，保持安全空速，然后按 G 收起起落架。",key:"G"},{title:"第五课 · 转弯练习",hint:"用 A/D 建立 18°–35° 坡度并保持约 1.2 秒，再回正机翼。",key:"A / D"},{title:"第六课 · 平飞与着陆构型",hint:"机翼回正后，下降至进近高度，放下起落架并将襟翼设为 20°。",key:"G · F"},{title:"第七课 · 安全着陆",hint:"对正跑道，控制下降率与速度，完成一次平稳着陆。",key:"保持跑道对正"}];
 const combatState={targets:[],selected:-1,gunAmmo:420,missiles:4,gunCooldown:0,missileCooldown:0,projectiles:[],destroyed:0,score:0};
 function buildCombatTargets(){[[-160,820,1180],[620,980,1780],[-820,760,1980],[1180,1120,540]].forEach((p,i)=>{const g=new THREE.Group(),b=new THREE.Mesh(new THREE.SphereGeometry(5,10,8),material(0xd17b54)),w=new THREE.Mesh(new THREE.BoxGeometry(22,1.4,5),material(0x9b5946));g.add(b,w);g.position.set(...p);g.visible=false;scene.add(g);combatState.targets.push({group:g,hp:100,alive:true,phase:i*1.7,base:new THREE.Vector3(...p),label:"靶机 "+(i+1)})})}buildCombatTargets();
 function resetCombat(){combatState.selected=-1;combatState.gunAmmo=420;combatState.missiles=4;combatState.gunCooldown=0;combatState.missileCooldown=0;combatState.projectiles.forEach(p=>scene.remove(p.mesh));combatState.projectiles=[];combatState.destroyed=0;combatState.score=0;combatState.targets.forEach(t=>{t.hp=100;t.alive=true;t.group.visible=true;t.group.position.copy(t.base)})}
@@ -253,13 +256,13 @@ $("buySport").onclick=()=>buyCareerAircraft("sport");
 $("buyUtility").onclick=()=>buyCareerAircraft("utility");
 function setFlightMode(id){
  const p=flightModes[id]||flightModes.free;
- modeState.id=id;modeState.elapsed=0;modeState.remaining=p.time||0;modeState.active=true;modeState.finished=false;modeState.engineOut=!!p.engineOut;modeState.failureTriggered=false;modeState.stallStable=0;modeState.stallRecovered=false;modeState.combatCompleted=false;modeState.careerAwarded=false;modeState.bankHold=0;modeState.bankCount=0;modeState.bankArmed=true;
+ modeState.id=id;modeState.elapsed=0;modeState.remaining=p.time||0;modeState.active=true;modeState.finished=false;academyState.step=0;academyState.turnHold=0;academyState.levelHold=0;academyState.complete=false;modeState.engineOut=!!p.engineOut;modeState.failureTriggered=false;modeState.stallStable=0;modeState.stallRecovered=false;modeState.combatCompleted=false;modeState.careerAwarded=false;modeState.bankHold=0;modeState.bankCount=0;modeState.bankArmed=true;
  $("flightMode").value=id;
  setMission(p.mission);
  reset();
  s.assist=p.assist||"easy";
  $("difficulty").value=s.assist;
- const tutorial=!!p.tutorial;$("tutorialToggle").dataset.on=tutorial?"1":"0";$("tutorialToggle").textContent=tutorial?"关闭教学":"开启教学";$("tutorialText").textContent=tutorial?"教学：启动发动机 → 释放刹车 → 推油门起飞。":"教学关闭";
+ const tutorial=!!p.tutorial||!!p.academy;$("tutorialToggle").dataset.on=tutorial?"1":"0";$("tutorialToggle").textContent=tutorial?"关闭教学":"开启教学";$("tutorialText").textContent=p.academy?academyLessons[0].hint:tutorial?"教学：启动发动机 → 释放刹车 → 推油门起飞。":"教学关闭";if(p.academy){$("academyCard").classList.remove("hidden");renderAcademy()}else $("academyCard").classList.add("hidden");
  s.wind=p.wind??0;s.windDirection=p.direction??0;s.gust=p.gust??0;
  $("wind").value=String(s.wind<=0?0:s.wind<=5?5:s.wind<=12?12:20);$("windDirection").value=String(s.windDirection);$("gust").value=String(s.gust<=0?0:s.gust<=3?3:s.gust<=7?7:12);
  const weather=p.weather||"clear";$("weatherPreset").value=weather;
@@ -277,10 +280,14 @@ function setFlightMode(id){
  $("modeStatus").textContent=p.time?("剩余 "+p.time+" 秒 · "+p.description):p.description;
  toast("已进入 "+p.name+" 模式");
 }
+function renderAcademy(){const p=academyLessons[Math.min(academyState.step,academyLessons.length-1)];$("academyStep").textContent="第 "+Math.min(academyState.step+1,academyLessons.length)+" / "+academyLessons.length+" 课";$("academyTitle").textContent=p.title;$("academyHint").textContent=p.hint;$("academyKey").textContent=p.key;$("academyProgress").style.width=(academyState.step/academyLessons.length*100)+"%";$("academyChecklist").innerHTML=academyLessons.map((x,i)=>'<span class="'+(i<academyState.step?"done":i===academyState.step?"current":"")+'">'+(i<academyState.step?"✓":i+1)+' '+x.title.replace(/^第[一二三四五六七]课 · /,"")+"</span>").join("");}
+function advanceAcademy(){academyState.step=Math.min(academyLessons.length-1,academyState.step+1);renderAcademy();toast("训练进度："+academyLessons[academyState.step].title)}
+function updateTrainingAcademy(dt){if(modeState.id!=="trainingAcademy"||modeState.finished)return;const v=s.airSpeed??s.vel.length(),roll=Math.abs(s.roll/DEG);switch(academyState.step){case 0:if(s.engine)advanceAcademy();break;case 1:if(!s.brake)advanceAcademy();break;case 2:if(!s.onGround&&v>24)advanceAcademy();break;case 3:if(s.pos.y>120&&v>(s.aero.stallSpeed||activeAircraft.stallSpeedMS)*1.2&&!s.gear){advanceAcademy()}break;case 4:if(roll>=18&&roll<=35){academyState.turnHold+=dt;if(academyState.turnHold>=1.2){academyState.turnHold=0;advanceAcademy()}}else academyState.turnHold=0;break;case 5:if(roll<8){academyState.levelHold+=dt;if(academyState.levelHold>=1){academyState.levelHold=0;advanceAcademy()}}else academyState.levelHold=0;if(academyState.step===5&&s.gear&&s.flaps>=20&&s.pos.y<450)advanceAcademy();break;case 6:if(missionState.completed){academyState.complete=true;modeState.finished=true;modeState.active=false;$("modeStatus").textContent="训练学院毕业 · 全部课程完成";$("academyHint").textContent="恭喜完成训练！你已通过起飞、爬升、转弯、平飞与着陆课程。";toast("训练学院毕业！")};break;}}
 function tickFlightMode(dt){
  if(!modeState.active||modeState.finished)return;
  modeState.elapsed+=dt;
  const p=flightModes[modeState.id];
+ if(p.academy)updateTrainingAcademy(dt);
  if(p.systemFailure&&!modeState.failureTriggered&&modeState.elapsed>=28){modeState.failureTriggered=true;systems.engineFailed=true;damageSystem("engine",42,"发动机突发故障");s.engine=false;s.throttle=0;s.rpm=0;$("modeStatus").textContent="发动机故障！保持空速，规划返场";toast("发动机故障！立即管理空速与高度，返场着陆");}
  if(p.systemFailure&&modeState.failureTriggered&&missionState.completed){modeState.finished=true;modeState.active=false;$("modeStatus").textContent="故障返场成功 · 得分 "+missionState.score;}
 
@@ -308,7 +315,7 @@ function tickFlightMode(dt){
   $("modeStatus").textContent="剩余 "+modeState.remaining.toFixed(1)+" 秒 · "+(p.bankGoal?("已完成 "+modeState.bankCount+"/"+p.bankGoal+" 次"):p.description)+progress+extra;
   if(modeState.remaining<=0&&!modeState.finished){modeState.active=false;modeState.finished=true;$("modeStatus").textContent="时间到 · 挑战失败";toast("时间到，本次挑战未完成")}
  }
- if(missionState.completed&&!modeState.finished){modeState.finished=true;modeState.active=false;$("modeStatus").textContent="任务完成 · 得分 "+missionState.score;toast(p.name+"：挑战完成！")}
+ if(missionState.completed&&!modeState.finished){modeState.finished=true;modeState.active=false;$("modeStatus").textContent=p.academy?"训练学院毕业 · 全部课程完成":"任务完成 · 得分 "+missionState.score;toast(p.academy?"训练学院毕业！":p.name+"：挑战完成！")}
  if(modeState.finished)awardCareerFlight();
 }
 
