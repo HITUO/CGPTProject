@@ -382,6 +382,7 @@ function captureFlight(dt){
 }
 function stopRecording(){
  recorder.recording=false;
+ refreshRecorderStats();
  $("recordFlight").textContent="开始录制";
  $("recStatus").textContent="已记录 "+recorder.records.length+" 点";
 }
@@ -558,7 +559,7 @@ s.aileron=lerp(s.aileron,a,Math.min(1,dt*4));s.elevator=lerp(s.elevator,e,Math.m
 if(keys.has('shift'))s.throttle=clamp(s.throttle+dt*.22,0,1);if(keys.has('control'))s.throttle=clamp(s.throttle-dt*.22,0,1);
 s.rpm=lerp(s.rpm,s.engine?650+s.throttle*1900*s.mixture:0,dt*1.7);propeller.rotation.z+=dt*s.rpm*.35;
 const altitudeAGL=Math.max(0,s.pos.y+2.2);
-const wind=windVector(s.wind,s.windDirection,s.gust,performance.now()/1000,altitudeAGL);
+const wind=windVector(s.wind,s.windDirection,s.gust,environment.autoTime,altitudeAGL);
 const aero=calculateAerodynamics({velocity:[s.vel.x,s.vel.y,s.vel.z],wind,yaw:s.yaw,pitch:s.pitch,roll:s.roll,flaps:s.flaps,gear:s.gear,altitude:s.pos.y,altitudeAGL},activeAircraft);
 s.aero=aero;s.airSpeed=aero.airspeed;s.stallWarning=aero.stallWarning;
 const thrustN=(!modeState.engineOut&&!systems.engineFailed&&s.engine)?s.throttle*s.mixture*s.prop*activeAircraft.maxThrustN*(s.rpm/2550)*(1-systems.engine/125):0;
@@ -609,13 +610,14 @@ function updateNavGuidance(){
  const mission=currentMission(),target=mission.checkpoints[missionState.index];
  if(!target){$("navTargetName").textContent=missionState.completed?"航线已完成":"无活动航点";$("navTargetDistance").textContent="—";$("navTargetBearing").textContent="—";$("navTargetEta").textContent="—";$("navTargetDelta").textContent="—";return}
  const dx=target.x-s.pos.x,dz=target.z-s.pos.z,distance=Math.hypot(dx,dz);
- const bearing=(Math.atan2(dx,-dz)/DEG+360)%360,heading=(s.yaw/DEG+360)%360;
- const delta=((bearing-heading+540)%360)-180,groundSpeed=s.vel.length();
+ const bearing=(Math.atan2(dx,dz)/DEG+360)%360,heading=(s.yaw/DEG+360)%360;
+ const delta=((bearing-heading+540)%360)-180,groundSpeed=Math.hypot(s.vel.x,s.vel.z);
+ const etaSeconds=groundSpeed>3?distance/groundSpeed:Infinity;
  $("navTargetName").textContent=(missionState.index+1)+"/"+mission.checkpoints.length+" · "+target.label;
  $("navTargetDistance").textContent=Math.round(distance).toLocaleString()+" m";
  $("navTargetBearing").textContent=String(Math.round(bearing)).padStart(3,"0")+"°";
  $("navTargetDelta").textContent=(delta>0?"+":"")+Math.round(delta)+"°";
- $("navTargetEta").textContent=groundSpeed>3?Math.ceil(distance/groundSpeed/60)+" min": "—";
+ $("navTargetEta").textContent=etaSeconds===Infinity?"—":etaSeconds<60?Math.ceil(etaSeconds)+" s":Math.ceil(etaSeconds/60)+" min";
 }
 function updateApproachGuidance(){
  const distance=-750-s.pos.z;
@@ -641,7 +643,7 @@ function updateApproachGuidance(){
   [speed>=targetSpeed*.92&&speed<=targetSpeed*1.18,"进近速度"]
  ];
  $("approachChecks").innerHTML=items.map(([ok,label])=>'<span class="'+(ok?"ok":"warn")+'">'+(ok?"✓ ":"! ")+label+'</span>').join("　");
- const windNow=windVector(s.wind,s.windDirection,s.gust,environment.autoTime,s.pos.y);
+ const windNow=windVector(s.wind,s.windDirection,s.gust,environment.autoTime,Math.max(0,s.pos.y+2.2));
  const crosswind=Math.abs(windNow[0])/KNOT,runwayWind=windNow[2]/KNOT;
  $("runwayCrosswind").textContent=crosswind.toFixed(1)+" kt";
  $("runwayAxisWind").textContent=(runwayWind>0?"+":"")+runwayWind.toFixed(1)+" kt";
