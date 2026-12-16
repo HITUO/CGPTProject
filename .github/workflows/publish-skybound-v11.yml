@@ -1,0 +1,59 @@
+name: Publish SKYBOUND 11.0.0
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - .github/workflows/publish-skybound-v11.yml
+      - main.js
+      - index.html
+      - style.css
+      - README.md
+      - RELEASE_NOTES_v11.0.0.md
+      - src/*.js
+
+permissions:
+  contents: write
+
+jobs:
+  validate-and-release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out release source
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Validate JavaScript syntax
+        run: |
+          node --input-type=module --check < main.js
+          for file in src/*.js; do
+            node --input-type=module --check < "$file"
+          done
+      - name: Validate SKYBOUND 11.0 traffic and retained gameplay
+        run: |
+          node --input-type=module <<'NODE'
+          import fs from 'node:fs';
+          const html = fs.readFileSync('index.html', 'utf8');
+          const js = fs.readFileSync('main.js', 'utf8');
+          const css = fs.readFileSync('style.css', 'utf8');
+          for (const call of ['SB201','SB342','SB118']) if (!js.includes(call)) throw new Error('Missing AI callsign: '+call);
+          for (const hook of ['trafficRoutes','makeTrafficAircraft','updateTraffic']) if (!js.includes(hook)) throw new Error('Missing traffic integration: '+hook);
+          for (const id of ['trafficList','trafficNearest','navMap','airportSelect','flightMode']) if (!html.includes('id="'+id+'"')) throw new Error('Missing UI element: '+id);
+          const modes = ['free','training','timeTrial','crosswind','instrument','engineOut','aerobatics','precision','waypointRace','lowLevel'];
+          for (const mode of modes) if (!js.includes(mode+':') || !html.includes('value="'+mode+'"')) throw new Error('Existing mode lost: '+mode);
+          for (const airport of ['valley','coast','highland']) if (!js.includes(airport+':') || !html.includes('value="'+airport+'"')) throw new Error('Existing airport lost: '+airport);
+          for (const control of ['cycleCamera','camera','throttle','engine','gear','brake']) if (!html.includes('id="'+control+'"')) throw new Error('Missing existing control: '+control);
+          if (!css.includes('.traffic-card')) throw new Error('Missing traffic panel styling');
+          console.log('SKYBOUND 11.0: AI traffic, three airports, ten modes and existing controls validated');
+          NODE
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v11.0.0
+          target_commitish: ${{ github.sha }}
+          name: SKYBOUND 11.0.0
+          body_path: RELEASE_NOTES_v11.0.0.md
+          draft: false
+          prerelease: false
