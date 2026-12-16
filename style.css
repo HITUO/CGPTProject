@@ -60,3 +60,12 @@
 .mode-block label{display:block;color:#8faebe;font:8px 'DM Mono';letter-spacing:1px;margin-bottom:5px}
 .mode-block select{width:100%;max-width:none!important;background:#102b3a;color:#e5f3fb;border:1px solid #527789;border-radius:4px;padding:7px;font-size:10px}
 .mode-status{font-size:9px;line-height:1.5;color:#77e4d8;margin-top:6px;min-height:26px}
+
+/* SKYBOUND 11.0: compact traffic / radio panel */
+.traffic-card{margin-top:8px;padding:8px;border:1px solid #6ebfe04a;border-radius:5px;background:#0b2636d9}
+.traffic-head{display:flex;justify-content:space-between;color:#dff5ff;font-size:9px;margin-bottom:7px}
+.traffic-head b{font:8px 'DM Mono';color:var(--cyan)}
+#trafficList{white-space:pre-line;font:8px/1.8 'DM Mono';color:#b7d5e3}
+.traffic-card small{display:block;margin-top:6px;color:#91a9b9;font-size:8px}
+.traffic-card small b{color:#ffda91;font:8px 'DM Mono'}
+@media(max-width:760px){.traffic-card{padding:6px}#trafficList{font-size:7px}}
