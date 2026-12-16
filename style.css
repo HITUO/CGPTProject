@@ -93,3 +93,7 @@
 #stallState{color:#8ee4bb}
 #stallState.warning{color:#ffd18b}
 #stallState.critical{color:#ff8078;text-shadow:0 0 8px #ff554e66}
+
+
+/* SKYBOUND 14.0: aircraft systems, damage and maintenance */
+.systems-card{margin:9px 0 12px;padding:9px;border:1px solid #77e4e866;border-radius:6px;background:#0b2636}.systems-head{display:flex;justify-content:space-between;gap:6px;font-size:9px;color:#e6f7ff;margin-bottom:7px}.systems-head span{font:8px "DM Mono";color:#8ee4bb}.systems-head span.warning{color:#ffd18b}.systems-head span.critical{color:#ff8078}.systems-grid{display:grid;grid-template-columns:1fr auto;gap:5px;font:9px "DM Mono";color:#9fb8c7}.systems-grid b{color:#e9f7ff}.systems-card small{display:block;margin-top:7px;font-size:8px;line-height:1.5;color:#91a9b9}.repair-button{width:100%;margin:5px 0 8px;border-color:#76d7a0!important;color:#a7f2c5!important;background:#123b35!important}
