@@ -11,6 +11,11 @@ function rotateAroundAxis(vector,axis,angle){
 }
 export function calculateAerodynamics(input,aircraft){
  const {velocity,wind,yaw,pitch,roll,flaps,gear,altitude}=input;
+ const altitudeAGL=Math.max(0,input.altitudeAGL??altitude);
+ const estimatedWingspan=Math.sqrt(aircraft.wingAreaM2*7.5);
+ const groundEffect=clamp(1-altitudeAGL/(estimatedWingspan*.8),0,1)**2;
+ const groundEffectLift=1+.085*groundEffect;
+ const inducedDragScale=1-.24*groundEffect;
  const air=[velocity[0]-wind[0],velocity[1]-wind[1],velocity[2]-wind[2]];
  const airspeed=norm(air),airDir=airspeed>.01?unit(air):[0,0,1];
  const forward=unit([Math.sin(yaw)*Math.cos(pitch),Math.sin(pitch),Math.cos(yaw)*Math.cos(pitch)]);
@@ -30,9 +35,9 @@ export function calculateAerodynamics(input,aircraft){
  const speedSeverity=clamp((stallSpeed*1.22-airspeed)/(stallSpeed*.38),0,1);
  const stallSeverity=Math.max(aoaSeverity,speedSeverity);
  const stallWarning=aoa>stallAngle*.78||airspeed<stallSpeed*1.25;
- const cd=aircraft.baseDragCoefficient+aircraft.inducedDragFactor*cl*cl+(gear?aircraft.gearDrag:0)
+ const cd=aircraft.baseDragCoefficient+aircraft.inducedDragFactor*cl*cl*inducedDragScale+(gear?aircraft.gearDrag:0)
   +flaps*aircraft.flapDragPerDegree+Math.min(.18,Math.abs(sideslip)*.35)+stallSeverity*.22;
- const liftN=q*aircraft.wingAreaM2*cl,dragN=q*aircraft.wingAreaM2*cd;
+ const liftN=q*aircraft.wingAreaM2*cl*groundEffectLift,dragN=q*aircraft.wingAreaM2*cd;
  const up=[0,1,0],projectedUp=[up[0]-airDir[0]*airDir[1],up[1]-airDir[1]*airDir[1],up[2]-airDir[2]*airDir[1]];
  let liftDir=norm(projectedUp)>.001?unit(projectedUp):[0,1,0];
  liftDir=unit(rotateAroundAxis(liftDir,forward,roll));
@@ -41,9 +46,15 @@ export function calculateAerodynamics(input,aircraft){
  const stallRatio=clamp(Math.max(stallSeverity,postStall*.75),0,1);
  const buffet=clamp(stallSeverity*.9+postStall*.45,0,1);
  const loadFactor=liftN/(aircraft.massKg*9.80665);
- return {airspeed,aoa,sideslip,liftCoefficient:cl,dragCoefficient:cd,lift,drag,stallSpeed,stallAngle,stallWarning,stallRatio,stallSeverity,buffet,loadFactor,density,forward};
+ return {airspeed,aoa,sideslip,liftCoefficient:cl,dragCoefficient:cd,lift,drag,stallSpeed,stallAngle,stallWarning,stallRatio,stallSeverity,buffet,loadFactor,density,forward,groundEffect,groundEffectLift,inducedDragScale};
 }
-export function windVector(speedKnots,directionDegrees,gustKnots=0,timeSeconds=0){
- const speed=(speedKnots+gustKnots*Math.sin(timeSeconds*1.7)*.5)*.514444,angle=directionDegrees*Math.PI/180;
- return [Math.sin(angle)*speed,0,Math.cos(angle)*speed];
+export function windShearFactor(altitudeMeters){return clamp(1-Math.max(0,altitudeMeters)/240,0,1)}
+export function windVector(speedKnots,directionDegrees,gustKnots=0,timeSeconds=0,altitudeMeters=0){
+ const layer=clamp(Math.max(0,altitudeMeters)/240,0,1);
+ const surfaceFactor=.72+.28*layer;
+ const gustWave=Math.sin(timeSeconds*1.7+Math.max(0,altitudeMeters)*.014);
+ const speed=(speedKnots*surfaceFactor+gustKnots*surfaceFactor*gustWave*.5)*.514444;
+ const angle=directionDegrees*Math.PI/180+(1-layer)*.075;
+ const verticalGust=Math.sin(timeSeconds*2.2+Math.max(0,altitudeMeters)*.021)*gustKnots*.514444*.12*(1-layer);
+ return [Math.sin(angle)*speed,verticalGust,Math.cos(angle)*speed];
 }
