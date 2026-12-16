@@ -119,3 +119,6 @@
 
 /* SKYBOUND 24.0: flight recorder analysis summary */
 .recorder-stats{display:grid;grid-template-columns:1fr 1fr;gap:7px;margin-top:9px;padding:8px;background:#071a25;border:1px solid #4d849555;border-radius:5px}.recorder-stats div{display:flex;flex-direction:column;gap:3px}.recorder-stats label{font:8px 'DM Mono';color:#8faebe}.recorder-stats b{font:11px 'DM Mono';color:#eaf8ff}
+
+/* SKYBOUND 25.0: runway wind component guidance */
+.wind-guidance{margin:7px 0;padding:7px;background:#071a25;border:1px solid #4d849555;border-radius:4px}.wind-guidance .wind-status{grid-column:1/-1;display:flex;justify-content:space-between;align-items:center}.wind-guidance .wind-status label{margin:0}.wind-guidance .wind-status b{font:9px 'DM Mono';color:#8ce5c0}.wind-guidance .wind-status b.warning{color:#ffd18b}.wind-guidance .wind-status b.critical{color:#ff8078}
