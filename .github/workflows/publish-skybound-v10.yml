@@ -1,16 +1,7 @@
 name: Publish SKYBOUND 10.0.0
 
 on:
-  push:
-    branches: [main]
-    paths:
-      - .github/workflows/publish-skybound-v10.yml
-      - main.js
-      - index.html
-      - style.css
-      - README.md
-      - RELEASE_NOTES_v10.0.0.md
-      - src/*.js
+  workflow_dispatch:
 
 permissions:
   contents: write
