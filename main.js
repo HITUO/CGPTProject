@@ -30,6 +30,13 @@ buildHangar(205,-170);buildHangar(205,0);buildHangar(205,170);
 const tower=new THREE.Group();const towerBase=new THREE.Mesh(new THREE.BoxGeometry(24,48,24),material(0x78858a));towerBase.position.y=24;tower.add(towerBase);const towerCabin=new THREE.Mesh(new THREE.BoxGeometry(36,15,36),material(0x244a5a,.3,.2));towerCabin.position.y=55;tower.add(towerCabin);const towerRoof=new THREE.Mesh(new THREE.BoxGeometry(40,3,40),material(0x25323a));towerRoof.position.y=64;tower.add(towerRoof);tower.position.set(-135,0,65);tower.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true}});airportGroup.add(tower);
 const edgeLightMat=new THREE.MeshBasicMaterial({color:0x9feaff}),thresholdMat=new THREE.MeshBasicMaterial({color:0xfff2bf}),airportLights=new THREE.Group();
 for(let z=-700;z<=700;z+=70){for(let x of [-23,23]){const l=new THREE.Mesh(new THREE.SphereGeometry(1.25,8,6),edgeLightMat);l.position.set(x,-.6,z);airportLights.add(l)}}
+ // Four-lamp PAPI bar beside the approach end; colors update from glide-path error.
+ const papiLamps=[];
+ for(let i=0;i<4;i++){
+  const lampMat=new THREE.MeshBasicMaterial({color:0xff554e});
+  const bulb=new THREE.Mesh(new THREE.BoxGeometry(2.2,1.1,3.2),lampMat);
+  bulb.position.set(-31+i*3.1,-.15,-585);airportLights.add(bulb);papiLamps.push(bulb);
+ }
 for(let z of [-690,690])for(let x=-16;x<=16;x+=8){const l=new THREE.Mesh(new THREE.SphereGeometry(1.6,8,6),thresholdMat);l.position.set(x,-.55,z);airportLights.add(l)}airportGroup.add(airportLights);scene.add(airportGroup);
 const treeGeo=new THREE.ConeGeometry(5,18,6),treeMat=material(0x345c3d),trunkGeo=new THREE.CylinderGeometry(1,1.3,5,6),trunkMat=material(0x65503a);
 for(let i=0;i<190;i++){let x=(Math.random()-.5)*3800,z=(Math.random()-.5)*3800;if(Math.abs(x)<100&&Math.abs(z)<900)continue;let t=new THREE.Mesh(treeGeo,treeMat);t.position.set(x,7,z);t.castShadow=true;scene.add(t);let tr=new THREE.Mesh(trunkGeo,trunkMat);tr.position.set(x,-.5,z);scene.add(tr)}
@@ -445,7 +452,32 @@ function drawNavMap(){
   const px=cx+s.pos.x*scale,py=cy+s.pos.z*scale;ctx.save();ctx.translate(px,py);ctx.rotate(Math.PI-s.yaw);ctx.fillStyle="#fff4b0";ctx.beginPath();ctx.moveTo(0,9);ctx.lineTo(-5,-6);ctx.lineTo(0,-3);ctx.lineTo(5,-6);ctx.closePath();ctx.fill();ctx.restore();
  ctx.fillStyle="#9cb6c6";ctx.font="9px monospace";ctx.fillText("N",cx-3,12);ctx.fillText("S",cx-3,h-6);
 }
-function hud(){refreshMissionUI();drawNavMap();let speed=(s.airSpeed??s.vel.length())/KNOT,groundSpeed=s.vel.length()/KNOT,hdg=Math.round((s.yaw/DEG+360)%360);$('speed').textContent=Math.round(speed);$('alt').textContent=Math.round(s.pos.y*FT)+' ft';$('vsi').textContent=Math.round(s.vs)+' fpm';$('hdg').textContent=String(hdg).padStart(3,'0')+'°';$('gs').textContent=Math.round(groundSpeed)+' kt';$('pitch').textContent=(s.pitch/DEG).toFixed(1)+'°';$('bank').textContent=(s.roll/DEG).toFixed(1)+'°';$('aoa').textContent=(s.aero.aoa/DEG).toFixed(1)+'°';$('slip').textContent=(s.aero.sideslip/DEG).toFixed(1)+'°';$('load').textContent=(s.aero.loadFactor||0).toFixed(2)+' G';$('rpm').textContent=Math.round(s.rpm);$('fuel').textContent=Math.round(s.fuel*100)+'%';$('temp').textContent=Math.round(s.temp)+'°C';$('engineState').textContent=s.engine?'运行中':'关闭';$('flightState').textContent=s.onGround?'地面 / TAXI':'空中 / AIRBORNE';$('compass').textContent=String(hdg).padStart(3,'0')+'°';$('clock').textContent='SIM '+new Date().toLocaleTimeString('zh-CN');$('hint').textContent=$("tutorialToggle").dataset.on==="1"?"教学："+(s.onGround?(s.engine?(s.brake?"释放刹车并逐渐推油门":"继续增加油门准备起飞"):"按 I 启动发动机"):"保持姿态，完成航点并练习平稳着陆"):s.stallWarning?'失速警告：降低迎角并恢复空速':s.autopilot?'自动驾驶：'+(s.targetAltitude)+' ft / '+String(Math.round(s.targetHeading)).padStart(3,'0')+'°':s.onGround?'地面：启动发动机、释放刹车并逐渐增加油门':'空中：保持空速，协调转弯并注意失速';
+function updateApproachGuidance(){
+ const distance=-750-s.pos.z;
+ const inbound=s.pos.z<-650&&s.pos.z>-4300&&Math.cos(s.yaw)>.55;
+ const final=inbound&&distance>=-250&&distance<=3000&&!s.onGround;
+ const speed=(s.airSpeed??s.vel.length())/KNOT;
+ const targetSpeed=(s.aero.stallSpeed||activeAircraft.stallSpeedMS)*1.3/KNOT;
+ const targetHeight=Math.max(0,distance)*Math.tan(3*DEG);
+ const glideError=s.pos.y-targetHeight;
+ let phase=s.onGround?(s.vel.length()>8?"起飞滑跑":"地面滑行 / 停留"):s.pos.y<18&&s.vel.y>0?"初始爬升":final?(distance<250?"越过跑道入口":"最后进近"):s.pos.y>250?"巡航 / 航线飞行":"下降 / 机场航线";
+ if(s.onGround&&s.pos.z>650&&s.vel.length()<35)phase="着陆滑跑 / 脱离跑道";
+ $("approachPhase").textContent=phase;
+ $("approachDistance").textContent=final?Math.round(Math.max(0,distance))+" m":"—";
+ $("approachLateral").textContent=final?Math.round(s.pos.x)+" m":"—";
+ $("approachGlide").textContent=final?(glideError>0?"+":"")+Math.round(glideError)+" m":"—";
+ $("approachSpeed").textContent=final?Math.round(targetSpeed)+" kt":"—";
+ const active=final&&distance>0;
+ const ratio=glideError>20?4:glideError>8?3:glideError>-8?2:glideError>-20?1:0;
+ papiLamps.forEach((lamp,i)=>{lamp.material.color.setHex(active?(i<ratio?0xfff1c4:0xff554e):0x52616a)});
+ const items=[
+  [s.gear,"起落架放下"],[s.flaps>=20,"襟翼 ≥20°"],
+  [Math.abs(s.pos.x)<25,"跑道横向对正"],[Math.abs(s.yaw)<10*DEG,"航向对正"],
+  [speed>=targetSpeed*.92&&speed<=targetSpeed*1.18,"进近速度"]
+ ];
+ $("approachChecks").innerHTML=items.map(([ok,label])=>'<span class="'+(ok?"ok":"warn")+'">'+(ok?"✓ ":"! ")+label+'</span>').join("　");
+}
+function hud(){refreshMissionUI();drawNavMap();updateApproachGuidance();let speed=(s.airSpeed??s.vel.length())/KNOT,groundSpeed=s.vel.length()/KNOT,hdg=Math.round((s.yaw/DEG+360)%360);$('speed').textContent=Math.round(speed);$('alt').textContent=Math.round(s.pos.y*FT)+' ft';$('vsi').textContent=Math.round(s.vs)+' fpm';$('hdg').textContent=String(hdg).padStart(3,'0')+'°';$('gs').textContent=Math.round(groundSpeed)+' kt';$('pitch').textContent=(s.pitch/DEG).toFixed(1)+'°';$('bank').textContent=(s.roll/DEG).toFixed(1)+'°';$('aoa').textContent=(s.aero.aoa/DEG).toFixed(1)+'°';$('slip').textContent=(s.aero.sideslip/DEG).toFixed(1)+'°';$('load').textContent=(s.aero.loadFactor||0).toFixed(2)+' G';$('rpm').textContent=Math.round(s.rpm);$('fuel').textContent=Math.round(s.fuel*100)+'%';$('temp').textContent=Math.round(s.temp)+'°C';$('engineState').textContent=s.engine?'运行中':'关闭';$('flightState').textContent=s.onGround?'地面 / TAXI':'空中 / AIRBORNE';$('compass').textContent=String(hdg).padStart(3,'0')+'°';$('clock').textContent='SIM '+new Date().toLocaleTimeString('zh-CN');$('hint').textContent=$("tutorialToggle").dataset.on==="1"?"教学："+(s.onGround?(s.engine?(s.brake?"释放刹车并逐渐推油门":"继续增加油门准备起飞"):"按 I 启动发动机"):"保持姿态，完成航点并练习平稳着陆"):s.stallWarning?'失速警告：降低迎角并恢复空速':s.autopilot?'自动驾驶：'+(s.targetAltitude)+' ft / '+String(Math.round(s.targetHeading)).padStart(3,'0')+'°':s.onGround?'地面：启动发动机、释放刹车并逐渐增加油门':'空中：保持空速，协调转弯并注意失速';
 cockpit.update({airspeed:s.airSpeed??0,altitude:s.pos.y*FT,vs:s.vs,heading:s.yaw,pitch:s.pitch,roll:s.roll});
 const h=document.querySelector('.horizon');h.style.transform='rotate('+(-s.roll/DEG)+'deg) translateY('+(s.pitch*90)+'px)';}
 function frame(now){requestAnimationFrame(frame);let dt=Math.min(.04,(now-last)/1000||0);last=now;if(!s.paused){if(replay.active)updateReplay(dt);else{physics(dt);tickFlightMode(dt);if(recorder.recording)captureFlight(dt)}environment.autoTime+=dt;applyDaylight(environment.autoTime);if(rain.visible){rain.position.set(s.pos.x,0,s.pos.z);const a=rainGeo.attributes.position;for(let i=0;i<rainCount;i++){let y=a.array[i*3+1]-dt*210;if(y<0){y=220+Math.random()*60;a.array[i*3]=(Math.random()-.5)*360;a.array[i*3+2]=(Math.random()-.5)*360}a.array[i*3+1]=y}a.needsUpdate=true}updateTraffic(dt);update3D(dt);hud()}renderer.render(scene,camera)}requestAnimationFrame(frame);
