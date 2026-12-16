@@ -160,7 +160,7 @@ const lamp=new THREE.SpotLight(0xffedc8,0,260,Math.PI/7,.5,1);plane.add(lamp);la
   }
  }
 
-const s={pos:new THREE.Vector3(),vel:new THREE.Vector3(),yaw:0,pitch:0,roll:0,p:0,q:0,r:0,throttle:0,mixture:1,prop:1,trim:0,aileron:0,elevator:0,rudder:0,flaps:0,gear:true,brake:true,engine:false,paused:false,light:false,fuel:1,temp:20,rpm:0,wind:0,windDirection:0,gust:0,autopilot:false,targetHeading:0,targetAltitude:1000,aero:{airspeed:0,aoa:0,sideslip:0,loadFactor:1,stallWarning:false},camera:'chase',assist:'easy',onGround:true,vs:0};
+const s={pos:new THREE.Vector3(),vel:new THREE.Vector3(),yaw:0,pitch:0,roll:0,p:0,q:0,r:0,throttle:0,mixture:1,prop:1,trim:0,aileron:0,elevator:0,rudder:0,flaps:0,gear:true,brake:true,engine:false,paused:false,light:false,fuel:1,temp:20,rpm:0,wind:0,windDirection:0,gust:0,autopilot:false,targetHeading:0,targetAltitude:1000,aero:{airspeed:0,aoa:0,sideslip:0,loadFactor:1,stallWarning:false,stallSeverity:0,buffet:0},camera:'chase',assist:'easy',onGround:true,vs:0};
 const missions={
  free:{name:"自由飞行",checkpoints:[],description:"自由探索，不设任务限制。"},
  custom:{name:"自定义航线",checkpoints:[],description:"在任务编辑器中添加航点。"},
@@ -178,6 +178,7 @@ const flightModes={
  crosswind:{name:"侧风着陆",mission:"landing",assist:"normal",wind:18,direction:90,gust:5,description:"在 18 kt 横风和阵风中完成着陆。"},
  instrument:{name:"仪表飞行",mission:"circuit",assist:"realistic",weather:"fog",day:"night",time:360,description:"夜间低能见度条件下依靠仪表和导航完成航线。"},
  engineOut:{name:"发动机失效迫降",mission:"landing",assist:"normal",engineOut:true,description:"发动机推力失效，管理能量并尝试迫降。"},
+ stallRecovery:{name:"失速恢复挑战",mission:"free",assist:"normal",time:100,stallRecovery:true,description:"在高度余量内降低迎角、恢复空速并稳定飞行。"},
  aerobatics:{name:"特技挑战",mission:"free",assist:"realistic",time:180,bankGoal:3,description:"在 3 分钟内完成 3 次持续大坡度转弯。"},
  precision:{name:"精准着陆",mission:"landing",assist:"normal",wind:0,direction:0,gust:0,description:"静风条件下争取高分、平稳且对正跑道的着陆。"},
  waypointRace:{name:"航点竞速",mission:"waypointRace",assist:"normal",time:300,description:"5 分钟内穿越 5 个航点并安全返场。"},
@@ -186,7 +187,7 @@ const flightModes={
 const modeState={id:"free",elapsed:0,remaining:0,active:true,finished:false,engineOut:false,bankHold:0,bankCount:0,bankArmed:true};
 function setFlightMode(id){
  const p=flightModes[id]||flightModes.free;
- modeState.id=id;modeState.elapsed=0;modeState.remaining=p.time||0;modeState.active=true;modeState.finished=false;modeState.engineOut=!!p.engineOut;modeState.bankHold=0;modeState.bankCount=0;modeState.bankArmed=true;
+ modeState.id=id;modeState.elapsed=0;modeState.remaining=p.time||0;modeState.active=true;modeState.finished=false;modeState.engineOut=!!p.engineOut;modeState.stallStable=0;modeState.stallRecovered=false;modeState.bankHold=0;modeState.bankCount=0;modeState.bankArmed=true;
  $("flightMode").value=id;
  setMission(p.mission);
  reset();
@@ -200,6 +201,11 @@ function setFlightMode(id){
  environment.weather=weather;rain.visible=!!wx[weather]?.rain;cloudGroup.visible=!!wx[weather]?.clouds;
  environment.day=p.day||"day";$("dayPreset").value=environment.day;applyDaylight(environment.autoTime);
  if(modeState.engineOut){s.engine=false;s.throttle=0;s.rpm=0;sync()}
+ if(p.stallRecovery){
+  s.pos.set(0,720,-650);s.vel.set(0,0,31);s.pitch=24*DEG;s.roll=0;s.engine=true;s.throttle=.42;s.rpm=1450;
+  s.onGround=false;s.brake=false;s.gear=true;s.flaps=10;s.assist="normal";$("difficulty").value="normal";sync();
+  toast("失速恢复挑战：柔和低头减小迎角，恢复空速后平稳拉起");
+ }
  $("modeStatus").textContent=p.time?("剩余 "+p.time+" 秒 · "+p.description):p.description;
  toast("已进入 "+p.name+" 模式");
 }
@@ -207,15 +213,28 @@ function tickFlightMode(dt){
  if(!modeState.active||modeState.finished)return;
  modeState.elapsed+=dt;
  const p=flightModes[modeState.id];
+
+ if(p.stallRecovery){
+  const recovered=s.airSpeed>(s.aero.stallSpeed||activeAircraft.stallSpeedMS)*1.28
+   &&Math.abs(s.aero.aoa)<10*DEG&&s.aero.stallSeverity<.16&&s.pos.y>150&&!s.onGround;
+  modeState.stallStable=recovered?modeState.stallStable+dt:0;
+  if(modeState.stallStable>=3){
+   modeState.stallRecovered=true;modeState.finished=true;modeState.active=false;
+   $("modeStatus").textContent="失速恢复成功！稳定保持 3 秒";toast("挑战成功：迎角、空速与高度均已恢复");
+  }else if(s.onGround||s.pos.y<100){
+   modeState.finished=true;modeState.active=false;$("modeStatus").textContent="恢复失败 · 高度余量不足";toast("失速恢复失败：重置后再试");
+  }
+ }
  if(p.bankGoal){
   if(Math.abs(s.roll)>48*DEG&&s.airSpeed>28){modeState.bankHold+=dt;if(modeState.bankHold>=.8&&modeState.bankArmed){modeState.bankCount++;modeState.bankArmed=false;modeState.bankHold=0;toast("特技动作 "+modeState.bankCount+"/"+p.bankGoal);}}
   else{modeState.bankHold=0;if(Math.abs(s.roll)<32*DEG)modeState.bankArmed=true;}
   if(modeState.bankCount>=p.bankGoal){modeState.finished=true;modeState.active=false;$("modeStatus").textContent="挑战完成！ "+modeState.bankCount+"/"+p.bankGoal+" 次";toast("特技挑战完成！")}
  }
- if(p.time){
+ if(p.time&&!modeState.finished){
   modeState.remaining=Math.max(0,p.time-modeState.elapsed);
   const progress=missionState.id==="waypointRace"||missionState.id==="lowLevel"?" · 航点 "+missionState.index+"/"+currentMission().checkpoints.length:"";
-  $("modeStatus").textContent="剩余 "+modeState.remaining.toFixed(1)+" 秒 · "+(p.bankGoal?("已完成 "+modeState.bankCount+"/"+p.bankGoal+" 次"):p.description)+progress;
+  const extra=p.stallRecovery?" · 稳定恢复 "+modeState.stallStable.toFixed(1)+"/3.0 秒":"";
+  $("modeStatus").textContent="剩余 "+modeState.remaining.toFixed(1)+" 秒 · "+(p.bankGoal?("已完成 "+modeState.bankCount+"/"+p.bankGoal+" 次"):p.description)+progress+extra;
   if(modeState.remaining<=0&&!modeState.finished){modeState.active=false;modeState.finished=true;$("modeStatus").textContent="时间到 · 挑战失败";toast("时间到，本次挑战未完成")}
  }
  if(missionState.completed&&!modeState.finished){modeState.finished=true;modeState.active=false;$("modeStatus").textContent="任务完成 · 得分 "+missionState.score;toast(p.name+"：挑战完成！")}
@@ -418,8 +437,9 @@ const acceleration=forward.multiplyScalar(thrustN/activeAircraft.massKg)
   .add(new THREE.Vector3(...aero.lift))
   .add(new THREE.Vector3(...aero.drag));
 acceleration.y-=9.80665;
-integrateAttitude(s,{aileron:s.aileron,elevator:clamp(s.elevator+s.trim*.35,-1,1),rudder:s.rudder},aero.airspeed,dt,activeAircraft);
-if(aero.stallRatio>.01&&s.pos.y>3){s.pitch-=aero.stallRatio*dt*.22;s.vel.y-=aero.stallRatio*dt*4}
+integrateAttitude(s,{aileron:s.aileron,elevator:clamp(s.elevator+s.trim*.35,-1,1),rudder:s.rudder},aero.airspeed,dt,activeAircraft,{stallSeverity:aero.stallSeverity,sideslip:aero.sideslip});
+s.buffet=aero.buffet||0;
+if(aero.stallRatio>.01&&s.pos.y>3){s.pitch-=aero.stallRatio*dt*.34;s.vel.y-=aero.stallRatio*dt*3.2;s.q+=Math.sin(performance.now()*.055)*aero.buffet*.018;s.p+=Math.sin(performance.now()*.071)*aero.buffet*.014}
 s.vel.addScaledVector(acceleration,dt);
 if(s.onGround){const rolling=s.brake?3.8:.08;s.vel.x*=Math.max(0,1-dt*rolling);s.vel.z*=Math.max(0,1-dt*rolling)}
 else s.vel.multiplyScalar(Math.max(0,1-dt*.002));
@@ -477,8 +497,8 @@ function updateApproachGuidance(){
  ];
  $("approachChecks").innerHTML=items.map(([ok,label])=>'<span class="'+(ok?"ok":"warn")+'">'+(ok?"✓ ":"! ")+label+'</span>').join("　");
 }
-function hud(){refreshMissionUI();drawNavMap();updateApproachGuidance();let speed=(s.airSpeed??s.vel.length())/KNOT,groundSpeed=s.vel.length()/KNOT,hdg=Math.round((s.yaw/DEG+360)%360);$('speed').textContent=Math.round(speed);$('alt').textContent=Math.round(s.pos.y*FT)+' ft';$('vsi').textContent=Math.round(s.vs)+' fpm';$('hdg').textContent=String(hdg).padStart(3,'0')+'°';$('gs').textContent=Math.round(groundSpeed)+' kt';$('pitch').textContent=(s.pitch/DEG).toFixed(1)+'°';$('bank').textContent=(s.roll/DEG).toFixed(1)+'°';$('aoa').textContent=(s.aero.aoa/DEG).toFixed(1)+'°';$('slip').textContent=(s.aero.sideslip/DEG).toFixed(1)+'°';$('load').textContent=(s.aero.loadFactor||0).toFixed(2)+' G';$('rpm').textContent=Math.round(s.rpm);$('fuel').textContent=Math.round(s.fuel*100)+'%';$('temp').textContent=Math.round(s.temp)+'°C';$('engineState').textContent=s.engine?'运行中':'关闭';$('flightState').textContent=s.onGround?'地面 / TAXI':'空中 / AIRBORNE';$('compass').textContent=String(hdg).padStart(3,'0')+'°';$('clock').textContent='SIM '+new Date().toLocaleTimeString('zh-CN');$('hint').textContent=$("tutorialToggle").dataset.on==="1"?"教学："+(s.onGround?(s.engine?(s.brake?"释放刹车并逐渐推油门":"继续增加油门准备起飞"):"按 I 启动发动机"):"保持姿态，完成航点并练习平稳着陆"):s.stallWarning?'失速警告：降低迎角并恢复空速':s.autopilot?'自动驾驶：'+(s.targetAltitude)+' ft / '+String(Math.round(s.targetHeading)).padStart(3,'0')+'°':s.onGround?'地面：启动发动机、释放刹车并逐渐增加油门':'空中：保持空速，协调转弯并注意失速';
+function hud(){refreshMissionUI();drawNavMap();updateApproachGuidance();let speed=(s.airSpeed??s.vel.length())/KNOT,groundSpeed=s.vel.length()/KNOT,hdg=Math.round((s.yaw/DEG+360)%360);$('speed').textContent=Math.round(speed);$('alt').textContent=Math.round(s.pos.y*FT)+' ft';$('vsi').textContent=Math.round(s.vs)+' fpm';$('hdg').textContent=String(hdg).padStart(3,'0')+'°';$('gs').textContent=Math.round(groundSpeed)+' kt';$('pitch').textContent=(s.pitch/DEG).toFixed(1)+'°';$('bank').textContent=(s.roll/DEG).toFixed(1)+'°';$('aoa').textContent=(s.aero.aoa/DEG).toFixed(1)+'°';$('slip').textContent=(s.aero.sideslip/DEG).toFixed(1)+'°';$('load').textContent=(s.aero.loadFactor||0).toFixed(2)+' G';$('rpm').textContent=Math.round(s.rpm);$('fuel').textContent=Math.round(s.fuel*100)+'%';$('temp').textContent=Math.round(s.temp)+'°C';const stallEl=$('stallState');stallEl.textContent=s.aero.stallSeverity>.55?'失速中':s.stallWarning?'失速警告':s.aero.stallSeverity>.15?'接近失速':'正常';stallEl.className=s.aero.stallSeverity>.55?'critical':s.stallWarning?'warning':'';$('engineState').textContent=s.engine?'运行中':'关闭';$('flightState').textContent=s.onGround?'地面 / TAXI':'空中 / AIRBORNE';$('compass').textContent=String(hdg).padStart(3,'0')+'°';$('clock').textContent='SIM '+new Date().toLocaleTimeString('zh-CN');$('hint').textContent=$("tutorialToggle").dataset.on==="1"?"教学："+(s.onGround?(s.engine?(s.brake?"释放刹车并逐渐推油门":"继续增加油门准备起飞"):"按 I 启动发动机"):"保持姿态，完成航点并练习平稳着陆"):s.stallWarning?'失速警告：降低迎角并恢复空速':s.autopilot?'自动驾驶：'+(s.targetAltitude)+' ft / '+String(Math.round(s.targetHeading)).padStart(3,'0')+'°':s.onGround?'地面：启动发动机、释放刹车并逐渐增加油门':'空中：保持空速，协调转弯并注意失速';
 cockpit.update({airspeed:s.airSpeed??0,altitude:s.pos.y*FT,vs:s.vs,heading:s.yaw,pitch:s.pitch,roll:s.roll});
 const h=document.querySelector('.horizon');h.style.transform='rotate('+(-s.roll/DEG)+'deg) translateY('+(s.pitch*90)+'px)';}
 function frame(now){requestAnimationFrame(frame);let dt=Math.min(.04,(now-last)/1000||0);last=now;if(!s.paused){if(replay.active)updateReplay(dt);else{physics(dt);tickFlightMode(dt);if(recorder.recording)captureFlight(dt)}environment.autoTime+=dt;applyDaylight(environment.autoTime);if(rain.visible){rain.position.set(s.pos.x,0,s.pos.z);const a=rainGeo.attributes.position;for(let i=0;i<rainCount;i++){let y=a.array[i*3+1]-dt*210;if(y<0){y=220+Math.random()*60;a.array[i*3]=(Math.random()-.5)*360;a.array[i*3+2]=(Math.random()-.5)*360}a.array[i*3+1]=y}a.needsUpdate=true}updateTraffic(dt);update3D(dt);hud()}renderer.render(scene,camera)}requestAnimationFrame(frame);
-addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(devicePixelRatio,1.7))});sync();setFlightMode('free');toast('欢迎来到 SKYBOUND 11.0 · 空域交通已启用 · 按 H 查看操作指南');
+addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(devicePixelRatio,1.7))});sync();setFlightMode('free');toast('欢迎来到 SKYBOUND 13.0 · 飞行物理与失速恢复挑战已升级 · 按 H 查看操作指南');
