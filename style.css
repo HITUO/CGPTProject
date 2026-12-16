@@ -110,3 +110,6 @@
 
 /* SKYBOUND 18.0 instructor and training assessment */
 .instructor-panel{margin-top:10px;padding:10px;border:1px solid #d5b66b70;border-radius:7px;background:linear-gradient(140deg,#293126,#182832)}.instructor-heading{display:flex;justify-content:space-between;align-items:center;color:#f0d99c;font-size:9px;letter-spacing:.07em}.instructor-heading span{color:#a7e0b7;font-family:"DM Mono",monospace}.instructor-score{display:flex;align-items:baseline;gap:8px;margin-top:8px}.instructor-score strong{font:600 16px "DM Mono",monospace;color:#f3e7c2}.instructor-score small,.instructor-panel>small{font-size:8px;color:#91a7a9}.instructor-panel p{margin:7px 0;color:#e3edf0;font-size:10px;line-height:1.55}
+
+/* SKYBOUND 19.0 independent flight-license assessment */
+.academy-card:has(.instructor-panel) .instructor-heading span{letter-spacing:.02em}
