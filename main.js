@@ -371,7 +371,8 @@ function captureFlight(dt){
  if(recorder.lastPosition)recorder.distance+=s.pos.distanceTo(recorder.lastPosition);
  recorder.lastPosition=s.pos.clone();
  recorder.maxAltitude=Math.max(recorder.maxAltitude,s.pos.y*FT);
- recorder.maxSpeed=Math.max(recorder.maxSpeed,(s.airSpeed??s.vel.length())/KNOT);\n recorder.maxG=Math.max(recorder.maxG,s.aero.loadFactor||0);recorder.maxDescent=Math.max(recorder.maxDescent,Math.max(0,-s.vs));
+ recorder.maxSpeed=Math.max(recorder.maxSpeed,(s.airSpeed??s.vel.length())/KNOT);
+ recorder.maxG=Math.max(recorder.maxG,s.aero.loadFactor||0);recorder.maxDescent=Math.max(recorder.maxDescent,Math.max(0,-s.vs));
  if(recorder.elapsed-recorder.lastCapture<.2)return;
  recorder.lastCapture=recorder.elapsed;
  recorder.records.push({t:recorder.elapsed,x:s.pos.x,y:s.pos.y,z:s.pos.z,yaw:s.yaw,pitch:s.pitch,roll:s.roll,speed:(s.airSpeed??s.vel.length())/KNOT,alt:s.pos.y*FT,vs:s.vs,throttle:s.throttle,rpm:s.rpm,fuel:s.fuel,aoa:s.aero.aoa/DEG,bank:s.roll/DEG,heading:(s.yaw/DEG+360)%360,load:s.aero.loadFactor||0,sideslip:s.aero.sideslip/DEG});
