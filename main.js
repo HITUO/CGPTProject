@@ -377,6 +377,7 @@ function captureFlight(dt){
  recorder.lastCapture=recorder.elapsed;
  recorder.records.push({t:recorder.elapsed,x:s.pos.x,y:s.pos.y,z:s.pos.z,yaw:s.yaw,pitch:s.pitch,roll:s.roll,speed:(s.airSpeed??s.vel.length())/KNOT,alt:s.pos.y*FT,vs:s.vs,throttle:s.throttle,rpm:s.rpm,fuel:s.fuel,aoa:s.aero.aoa/DEG,bank:s.roll/DEG,heading:(s.yaw/DEG+360)%360,load:s.aero.loadFactor||0,sideslip:s.aero.sideslip/DEG});
  if(recorder.records.length>1800)recorder.records.shift();
+ refreshRecorderStats();
  const status=$("recStatus");if(status)status.textContent="录制中 · "+recorder.records.length+" 点";
 }
 function stopRecording(){
