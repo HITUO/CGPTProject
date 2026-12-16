@@ -88,3 +88,8 @@
 .approach-checks .ok{color:#79e5b6}.approach-checks .warn{color:#ffbd82}
 .approach-note{display:block;color:#8098a8;font-size:7px;line-height:1.5;margin-top:5px}
 @media(max-width:760px){.approach-card{padding:7px;margin-bottom:8px}.approach-grid{gap:5px}.approach-grid b{font-size:9px}}
+
+/* SKYBOUND 13.0: flight-envelope and stall feedback */
+#stallState{color:#8ee4bb}
+#stallState.warning{color:#ffd18b}
+#stallState.critical{color:#ff8078;text-shadow:0 0 8px #ff554e66}
