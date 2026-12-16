@@ -1,0 +1,44 @@
+name: SKYBOUND continuous integration
+on:
+  push:
+    branches: [main]
+    paths:
+      - main.js
+      - index.html
+      - style.css
+      - README.md
+      - 'src/**'
+      - .github/workflows/skybound-ci.yml
+permissions:
+  contents: read
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: JavaScript syntax
+        run: |
+          node --input-type=module --check < main.js
+          for file in src/*.js; do node --input-type=module --check < "$file"; done
+      - name: Regression and integration checks
+        run: |
+          node --input-type=module <<'NODE'
+          import fs from 'node:fs';
+          const h=fs.readFileSync('index.html','utf8');
+          const j=fs.readFileSync('main.js','utf8');
+          const c=fs.readFileSync('style.css','utf8');
+          const ids=['navTargetName','navTargetDistance','navTargetBearing','navTargetDelta','navTargetEta','recStatDuration','recStatDistance','recStatSpeed','recStatAltitude','recStatLoad','recStatDescent','runwayCrosswind','runwayAxisWind','windAssessment'];
+          for(const id of ids) if(!h.includes('id="'+id+'"')) throw Error('Missing UI id '+id);
+          for(const token of ['function updateNavGuidance','Math.atan2(dx,dz)','groundSpeed=Math.hypot(s.vel.x,s.vel.z)','etaSeconds<60','function refreshRecorderStats','load:s.aero.loadFactor','sideslip:s.aero.sideslip','function updateApproachGuidance','function updateWeapons','function updateTraffic','environment.autoTime,altitudeAGL','environment.autoTime,Math.max(0,s.pos.y+2.2)']) if(!j.includes(token)) throw Error('Missing integration token '+token);
+          const stop=j.slice(j.indexOf('function stopRecording()'),j.indexOf('function startRecording()'));
+          if(!stop.includes('refreshRecorderStats()')) throw Error('Recorder stop does not refresh final statistics');
+          for(const cls of ['.nav-guidance-card','.recorder-stats','.wind-guidance']) if(!c.includes(cls)) throw Error('Missing style '+cls);
+          for(const mode of ['trainingAcademy','academyExam','dynamicWeather','airCombat','intercept','combatSurvival','stallRecovery','systemFailure']) if(!j.includes(mode+':')) throw Error('Missing retained mode '+mode);
+          if(h.includes('value="formation"')||j.includes('formationState')||j.includes('p.formation')) throw Error('Formation mode must remain excluded');
+          if(j.includes('requestTakeoffClearance')||j.includes('requestLandingClearance')||j.includes('runwayOccupancyControl')) throw Error('ATC must remain excluded');
+          for(const hook of ["addEventListener('keydown'","addEventListener('keyup'","addEventListener('mousemove'","addEventListener('mousedown'"]) if(!j.includes(hook)) throw Error('Missing keyboard/mouse hook '+hook);
+          console.log('SKYBOUND regression and integration checks passed');
+          NODE
