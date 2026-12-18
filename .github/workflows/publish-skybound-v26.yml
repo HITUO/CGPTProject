@@ -39,7 +39,7 @@ jobs:
       - name: Check existing release
         id: release_check
         env:
-          GH_TOKEN: \${{ github.token }}
+          GH_TOKEN: ${{ github.token }}
         run: |
           if gh release view v26.0.0 >/dev/null 2>&1; then echo "exists=true" >> "$GITHUB_OUTPUT"; else echo "exists=false" >> "$GITHUB_OUTPUT"; fi
       - name: Publish release
@@ -47,7 +47,7 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           tag_name: v26.0.0
-          target_commitish: \${{ github.sha }}
+          target_commitish: ${{ github.sha }}
           name: SKYBOUND 26.0.0 — 离线资源版
           body_path: RELEASE_NOTES_v26.0.0.md
           draft: false
