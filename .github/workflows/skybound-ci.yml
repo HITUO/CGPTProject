@@ -33,13 +33,13 @@ jobs:
           const j=fs.readFileSync('main.js','utf8');
           const c=fs.readFileSync('style.css','utf8');
           const three=fs.readFileSync('vendor/three.module.js','utf8');
-          const app=[h,j,c,...fs.readdirSync('src').filter(x=>x.endsWith('.js')).map(x=>fs.readFileSync('src/'+x,'utf8'))].join('\\n');
+          const app=[h,j,c,...fs.readdirSync('src').filter(x=>x.endsWith('.js')).map(x=>fs.readFileSync('src/'+x,'utf8'))].join('\n');
           if(!h.includes('"three":"./vendor/three.module.js"')) throw Error('Three.js import map is not local');
-          if(/https?:\\/\\//i.test(app)) throw Error('Remote URL found in runtime application files');
-          if(/<img\\b[^>]*\\bsrc\\s*=\\s*["']https?:/i.test(h)) throw Error('Remote image source found');
+          if(/https?:\/\//i.test(app)) throw Error('Remote URL found in runtime application files');
+          if(/<img\b[^>]*\bsrc\s*=\s*["']https?:/i.test(h)) throw Error('Remote image source found');
           if(c.includes('@import')||c.includes('fonts.googleapis.com')) throw Error('Remote CSS/font import found');
           if(!three.includes("const REVISION = '160'")) throw Error('Unexpected Three.js vendor revision');
-          if(/^import\\s/m.test(three)) throw Error('Vendored Three.js unexpectedly imports remote modules');
+          if(/^import\s/m.test(three)) throw Error('Vendored Three.js unexpectedly imports remote modules');
           if(!fs.existsSync('vendor/LICENSE')) throw Error('Missing Three.js license');
           const ids=['navTargetName','navTargetDistance','navTargetBearing','navTargetDelta','navTargetEta','recStatDuration','recStatDistance','recStatSpeed','recStatAltitude','recStatLoad','recStatDescent','runwayCrosswind','runwayAxisWind','windAssessment'];
           for(const id of ids) if(!h.includes('id="'+id+'"')) throw Error('Missing UI id '+id);
