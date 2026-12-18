@@ -1,0 +1,54 @@
+name: Publish SKYBOUND 26.0.0 offline edition
+on:
+  push:
+    branches: [main]
+    paths:
+      - .github/workflows/publish-skybound-v26.yml
+      - RELEASE_NOTES_v26.0.0.md
+permissions:
+  contents: write
+jobs:
+  validate-and-release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Syntax validation
+        run: |
+          node --input-type=module --check < main.js
+          for file in src/*.js; do node --input-type=module --check < "$file"; done
+          node --input-type=module --check < vendor/three.module.js
+      - name: Offline and regression validation
+        run: |
+          node --input-type=module <<'NODE'
+          import fs from 'node:fs';
+          const h=fs.readFileSync('index.html','utf8'),j=fs.readFileSync('main.js','utf8'),c=fs.readFileSync('style.css','utf8'),three=fs.readFileSync('vendor/three.module.js','utf8');
+          const app=[h,j,c,...fs.readdirSync('src').filter(x=>x.endsWith('.js')).map(x=>fs.readFileSync('src/'+x,'utf8'))].join('\\n');
+          if(!h.includes('"three":"./vendor/three.module.js"')) throw Error('Three.js is not locally mapped');
+          if(/https?:\\/\\//i.test(app)||c.includes('@import')) throw Error('External runtime dependency remains');
+          if(!three.includes("const REVISION = '160'")||/^import\\s/m.test(three)) throw Error('Vendored Three.js validation failed');
+          if(!fs.existsSync('vendor/LICENSE')) throw Error('Missing vendor license');
+          for(const mode of ['trainingAcademy','academyExam','dynamicWeather','airCombat','intercept','combatSurvival','stallRecovery','systemFailure']) if(!j.includes(mode+':')) throw Error('Missing mode '+mode);
+          if(h.includes('value="formation"')||j.includes('formationState')||j.includes('p.formation')) throw Error('Formation must remain excluded');
+          if(j.includes('requestTakeoffClearance')||j.includes('requestLandingClearance')||j.includes('runwayOccupancyControl')) throw Error('ATC must remain excluded');
+          for(const hook of ["addEventListener('keydown'","addEventListener('keyup'","addEventListener('pointerdown'","addEventListener('pointermove'","addEventListener('pointerup'"]) if(!j.includes(hook)) throw Error('Missing input hook '+hook);
+          console.log('SKYBOUND 26.0.0 offline checks passed');
+          NODE
+      - name: Check existing release
+        id: release_check
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh release view v26.0.0 >/dev/null 2>&1; then echo "exists=true" >> "$GITHUB_OUTPUT"; else echo "exists=false" >> "$GITHUB_OUTPUT"; fi
+      - name: Publish release
+        if: steps.release_check.outputs.exists == 'false'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v26.0.0
+          target_commitish: ${{ github.sha }}
+          name: SKYBOUND 26.0.0 — 离线资源版
+          body_path: RELEASE_NOTES_v26.0.0.md
+          draft: false
+          prerelease: false

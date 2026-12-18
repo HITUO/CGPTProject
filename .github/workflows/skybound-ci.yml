@@ -8,6 +8,7 @@ on:
       - style.css
       - README.md
       - 'src/**'
+      - 'vendor/**'
       - .github/workflows/skybound-ci.yml
 permissions:
   contents: read
@@ -23,13 +24,23 @@ jobs:
         run: |
           node --input-type=module --check < main.js
           for file in src/*.js; do node --input-type=module --check < "$file"; done
-      - name: Regression and integration checks
+          node --input-type=module --check < vendor/three.module.js
+      - name: Offline asset and regression checks
         run: |
           node --input-type=module <<'NODE'
           import fs from 'node:fs';
           const h=fs.readFileSync('index.html','utf8');
           const j=fs.readFileSync('main.js','utf8');
           const c=fs.readFileSync('style.css','utf8');
+          const three=fs.readFileSync('vendor/three.module.js','utf8');
+          const app=[h,j,c,...fs.readdirSync('src').filter(x=>x.endsWith('.js')).map(x=>fs.readFileSync('src/'+x,'utf8'))].join('\\n');
+          if(!h.includes('"three":"./vendor/three.module.js"')) throw Error('Three.js import map is not local');
+          if(/https?:\\/\\//i.test(app)) throw Error('Remote URL found in runtime application files');
+          if(/<img\\b[^>]*\\bsrc\\s*=\\s*["']https?:/i.test(h)) throw Error('Remote image source found');
+          if(c.includes('@import')||c.includes('fonts.googleapis.com')) throw Error('Remote CSS/font import found');
+          if(!three.includes("const REVISION = '160'")) throw Error('Unexpected Three.js vendor revision');
+          if(/^import\\s/m.test(three)) throw Error('Vendored Three.js unexpectedly imports remote modules');
+          if(!fs.existsSync('vendor/LICENSE')) throw Error('Missing Three.js license');
           const ids=['navTargetName','navTargetDistance','navTargetBearing','navTargetDelta','navTargetEta','recStatDuration','recStatDistance','recStatSpeed','recStatAltitude','recStatLoad','recStatDescent','runwayCrosswind','runwayAxisWind','windAssessment'];
           for(const id of ids) if(!h.includes('id="'+id+'"')) throw Error('Missing UI id '+id);
           for(const token of ['function updateNavGuidance','Math.atan2(dx,dz)','groundSpeed=Math.hypot(s.vel.x,s.vel.z)','etaSeconds<60','function refreshRecorderStats','load:s.aero.loadFactor','sideslip:s.aero.sideslip','function updateApproachGuidance','function updateWeapons','function updateTraffic','environment.autoTime,altitudeAGL','environment.autoTime,Math.max(0,s.pos.y+2.2)']) if(!j.includes(token)) throw Error('Missing integration token '+token);
@@ -40,5 +51,5 @@ jobs:
           if(h.includes('value="formation"')||j.includes('formationState')||j.includes('p.formation')) throw Error('Formation mode must remain excluded');
           if(j.includes('requestTakeoffClearance')||j.includes('requestLandingClearance')||j.includes('runwayOccupancyControl')) throw Error('ATC must remain excluded');
           for(const hook of ["addEventListener('keydown'","addEventListener('keyup'","addEventListener('pointerdown'","addEventListener('pointermove'","addEventListener('pointerup'"]) if(!j.includes(hook)) throw Error('Missing keyboard/pointer hook '+hook);
-          console.log('SKYBOUND regression and integration checks passed');
+          console.log('SKYBOUND offline asset and regression checks passed');
           NODE

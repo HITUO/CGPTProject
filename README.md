@@ -1,4 +1,4 @@
-# SKYBOUND 18.0 — 3D 飞行模拟器
+# SKYBOUND 26.0.0 — 离线资源版 3D 飞行模拟器
 
 一个可在浏览器中运行的 3D 固定翼飞机驾驶项目。使用 HTML、CSS、原生 JavaScript ES Modules 和 Three.js。无需 npm、打包器或后端，适合 VS Code 的 **Live Server / Go Live**。
 
@@ -11,6 +11,9 @@ CGPTProject/
 ├── index.html  页面、仪表和交互控件
 ├── style.css   HUD、面板、响应式布局
 ├── main.js     Three.js 场景、交互和仿真主循环
+├── vendor/
+│   ├── three.module.js  本地 Three.js r160 引擎（MIT）
+│   └── LICENSE          Three.js 许可证
 ├── src/
 │   ├── aircraft-config.js  教学飞机参数配置
 │   ├── flight-model.js    空气动力学与风场计算
@@ -32,7 +35,15 @@ CGPTProject/
 5. 在资源管理器中右键 `index.html`，选择 **Open with Live Server**；也可点右下角 **Go Live**。
 6. 浏览器会打开本地页面，通常地址类似 `http://127.0.0.1:5500`。
 
-Three.js 从 jsDelivr CDN 加载，首次启动需要网络。推荐使用 Live Server，不要直接双击 HTML 文件。如果页面空白，按 F12 查看 Console，检查 CDN 是否可访问。
+SKYBOUND 26.0.0 已将 Three.js r160 引擎放入 `vendor/three.module.js`，并移除 Google Fonts 在线字体请求。场景中的飞机、机场、地形、树木、云层、雨滴、跑道灯和仪表均由程序生成，不依赖远程图片或纹理。运行时不需要访问 CDN、字体服务器或图片服务器。推荐使用 VS Code Live Server；下载/克隆仓库后，即使电脑断网也可在本机运行（前提是本地 Web 服务器已启动）。
+
+## 离线资源说明（26.0.0）
+
+- Three.js 固定为 r160，使用仓库内 `vendor/three.module.js`，不再访问 jsDelivr。
+- 移除 Google Fonts `@import`，改用系统字体栈；界面在不同系统上可能略有字形差异，但不影响功能。
+- 项目没有远程图片标签、图片 URL 或在线纹理；三维场景资产由 Three.js 几何体、材质和粒子程序生成。
+- `vendor/LICENSE` 保留 Three.js 的 MIT 许可证文本。
+- 本版本是“下载后可离线运行”，不是浏览器自动缓存型 PWA；首次取得项目文件仍需下载或克隆仓库。
 
 ## 快速起飞
 
