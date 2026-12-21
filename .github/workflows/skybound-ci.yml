@@ -9,6 +9,7 @@ on:
       - README.md
       - 'src/**'
       - 'vendor/**'
+      - 'tests/**'
       - .github/workflows/skybound-ci.yml
 permissions:
   contents: read
