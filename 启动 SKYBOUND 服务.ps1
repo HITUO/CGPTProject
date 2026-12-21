@@ -26,8 +26,8 @@ $mime = @{
 try {
   $listener.Start()
   Write-Host ''
-  Write-Host '[SKYBOUND] 本地服务已启动： http://127.0.0.1:8000/' -ForegroundColor Green
-  Write-Host '[SKYBOUND] 请保持此窗口打开。按 Ctrl+C 或关闭窗口即可停止。'
+  Write-Host '[SKYBOUND] Local server started: http://127.0.0.1:8000/' -ForegroundColor Green
+  Write-Host '[SKYBOUND] Keep this window open. Press Ctrl+C to stop.'
   Write-Host ''
   while ($listener.Server.IsBound) {
     $client = $listener.AcceptTcpClient()
@@ -73,15 +73,15 @@ try {
       if ($method -ne 'HEAD' -and $body.Length -gt 0) { $stream.Write($body, 0, $body.Length) }
       $stream.Flush()
     } catch {
-      Write-Host ('[SKYBOUND] 请求处理失败：' + $_.Exception.Message) -ForegroundColor Yellow
+      Write-Host ('[SKYBOUND] Request failed: ' + $_.Exception.Message) -ForegroundColor Yellow
     } finally {
       if ($client) { $client.Close() }
     }
   }
 } catch {
-  Write-Host ('[SKYBOUND] 无法启动本地服务：' + $_.Exception.Message) -ForegroundColor Red
-  Write-Host '可能是 8000 端口被占用。请关闭其他服务后重试。'
-  Read-Host '按回车退出'
+  Write-Host ('[SKYBOUND] Server startup failed: ' + $_.Exception.Message) -ForegroundColor Red
+  Write-Host 'Port 8000 may already be in use. Close the other service and retry.'
+  Read-Host 'Press Enter to exit'
 } finally {
   if ($listener) { $listener.Stop() }
 }
